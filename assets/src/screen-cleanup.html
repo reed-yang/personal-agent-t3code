@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=393">
+<title>PA Inbox: cleanup and a decision</title>
+<link rel="stylesheet" href="phone.css">
+</head>
+<!-- Fictional content. One moment in the PA Inbox thread: a careful cleanup
+     after a cancelled trip, then a question card with a recommended option.
+     While a question is open, the card takes the composer's place. -->
+<body class="with-card" data-title="PA Inbox" data-subtitle="Inbox · Alex's Mac">
+<main class="feed">
+  <div class="prompt">
+    <div class="bubble">The conference trip is cancelled. Clean up my flights and calendars.</div>
+    <span class="time">6:12 PM</span>
+  </div>
+
+  <div class="work"><span class="ico"><i data-i="hammer"></i></span><span class="label">Delegated task "Trip cleanup"</span></div>
+  <div class="fold"><span>Working for 14s</span></div>
+
+  <div class="reply md">
+    <p>Removed 15 cancelled flights from the flight tracker and two calendars. Each matched a cancellation e-mail, and I made a backup first.</p>
+    <p>Kept both returns that are still valid.</p>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="card">
+    <div class="card-head">
+      <div class="text">
+        <div class="eyebrow">User input needed</div>
+        <div class="card-title">Fill in the pending answers</div>
+      </div>
+      <span class="circle"><i data-i="chevDownBold"></i></span>
+      <span class="stop"><i data-i="stop"></i></span>
+    </div>
+    <div class="question">
+      <div class="q-header">Return</div>
+      <div class="q-text">Which return should I keep?</div>
+      <div class="options">
+        <div class="option selected">
+          <div class="o-label">Saturday 9:40 (Recommended)</div>
+          <div class="o-desc">Nonstop, arrives 12:05</div>
+        </div>
+        <div class="option">
+          <div class="o-label">Sunday 14:15</div>
+          <div class="o-desc">One stop, arrives 21:30</div>
+        </div>
+      </div>
+      <div class="custom">Or type a custom answer</div>
+    </div>
+    <div class="submit">Submit answers</div>
+  </div>
+</div>
+<script src="phone.js"></script>
+</body>
+</html>

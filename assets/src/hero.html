@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>personal-agent-t3code hero</title>
+<!-- README hero: the three phone screens side by side. The screens are
+     embedded as live pages and scaled, so their text is drawn at the final
+     resolution instead of being resampled from the screen PNGs. -->
+<style>
+  @font-face {
+    font-family: "DM Sans T3";
+    font-weight: 500;
+    src: url("https://cdn.jsdelivr.net/npm/@expo-google-fonts/dm-sans@0.4.2/500Medium/DMSans_500Medium.ttf") format("truetype");
+  }
+
+  :root {
+    --panel: #e3eaef;
+    --ink: #1f2c38;
+    --edge: rgba(12, 24, 36, 0.3);
+    --scale: 0.7634; /* 393 points wide shown at 300 */
+  }
+
+  html,
+  body {
+    margin: 0;
+    width: 1056px;
+    height: 780px;
+    background: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .panel {
+    box-sizing: border-box;
+    width: 1056px;
+    height: 780px;
+    padding: 46px 42px 0;
+    border-radius: 28px;
+    background: var(--panel);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  figure {
+    margin: 0;
+    width: 300px;
+  }
+
+  .screen {
+    width: 300px;
+    height: calc(852px * var(--scale));
+    border-radius: 42px;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow:
+      0 0 0 1px var(--edge),
+      0 22px 44px -18px rgba(16, 34, 52, 0.45),
+      0 6px 14px -6px rgba(16, 34, 52, 0.25);
+  }
+
+  iframe {
+    display: block;
+    width: 393px;
+    height: 852px;
+    border: 0;
+    transform: scale(var(--scale));
+    transform-origin: 0 0;
+  }
+
+  figcaption {
+    margin-top: 20px;
+    text-align: center;
+    font: 500 17px/24px "DM Sans T3", sans-serif;
+    color: var(--ink);
+  }
+</style>
+</head>
+<body>
+<div class="panel">
+  <figure>
+    <div class="screen"><iframe src="screen-errands.html" scrolling="no"></iframe></div>
+    <figcaption>Errands with your own accounts</figcaption>
+  </figure>
+  <figure>
+    <div class="screen"><iframe src="screen-cleanup.html" scrolling="no"></iframe></div>
+    <figcaption>Careful cleanup, then one decision</figcaption>
+  </figure>
+  <figure>
+    <div class="screen"><iframe src="screen-memory.html" scrolling="no"></iframe></div>
+    <figcaption>Memory you can read and correct</figcaption>
+  </figure>
+</div>
+</body>
+</html>

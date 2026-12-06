@@ -10,12 +10,12 @@ the machines you link to it. It remembers what you tell it in plain Markdown
 that you can read, correct and roll back. You never open a terminal to keep it
 going: you only chat.
 
-An unofficial add-on for T3 Code. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+An unofficial add-on for T3 Code.
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Recipes](docs/recipes.md) · [Contributing](CONTRIBUTING.md)
 
 <p align="center">
-  <img src="assets/conversation.svg" width="360" alt="A phone showing one pinned thread: the user asks the agent to fix failing tests, asks a quick question while a background agent works, receives the fix with a merge card, and sets a standing instruction.">
+  <img src="assets/hero.png" width="100%" alt="Three moments in the same PA Inbox thread in the T3 mobile app. Errands with your own accounts: asked to get a return label printed, the agent delegates the task to a background agent and replies that the label went to a local print shop from your mail account with the PDF attached, that you bring the box after 10:00 and give your name, and that it will tell you when the shop replies with a price. Careful cleanup, then one decision: after a cancelled trip it removed 15 cancelled flights from the flight tracker and two calendars, each matched to a cancellation e-mail with a backup made first, kept the two returns that are still valid, and a question card asks which return to keep, with Saturday 9:40 recommended. Memory you can read and correct: asked what it remembers, it lists four items from MEMORY.md with their sources and dates; told to forget the old address, it confirms in one line.">
 </p>
 <p align="center"><sub>Illustration with fictional content.</sub></p>
 
@@ -128,28 +128,10 @@ optional modules (confirmation cards, health sweep, daily brief).
 
 ## How it works
 
-```mermaid
-flowchart LR
-  phone["T3 mobile app<br/>(your phone)"]
-  subgraph mac["Always-on Mac"]
-    server["T3 server"]
-    inbox["Inbox thread<br/>front model + rules"]
-    memory[("Inbox workspace in git<br/>MEMORY.md, knowledge/")]
-    children["Background agents<br/>(delegate_task)"]
-    jobs["pa jobs and schedules<br/>sweep, brief, cards"]
-    flows["T3 workflows"]
-  end
-  host["Linked host (optional)<br/>Linux or GPU server"]
-
-  phone <-->|"pairing or T3 Connect"| server
-  server --> inbox
-  inbox <-->|"read every turn,<br/>commit after every turn"| memory
-  inbox -->|"dispatch"| children
-  children -->|"completion wakes the thread"| inbox
-  jobs -->|"health findings, brief, card taps"| inbox
-  flows -->|"checkpoints that need you"| inbox
-  children -.->|"environment link"| host
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+  <img src="assets/architecture-light.svg" alt="Architecture diagram. Your phone's T3 mobile app reaches the T3 server on an always-on Mac by pairing or T3 Connect. A message goes through the T3 server to the Inbox thread, whose front model and rules answer it or dispatch background agents with delegate_task; an agent's completion wakes the thread and the result comes back in the same thread. The Inbox reads its workspace in git (MEMORY.md, knowledge/) every turn and commits it after every turn. pa jobs (health sweep, daily brief, card relay, no model) send findings, the brief and card taps to the Inbox, and T3 workflows send checkpoints that need you. Background agents can run on an optional linked Linux or GPU host through an environment link." width="100%">
+</picture>
 
 - **The Inbox thread** is a normal T3 thread in a private workspace on the Mac.
   Its rules tell the front model when to answer, when to dispatch, how to write

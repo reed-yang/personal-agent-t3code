@@ -130,6 +130,3 @@ month-long research campaign or a large codebase. T3 Code supplies the
 runtime; this project supplies the agent.
 
 What ships today and what is coming is in [roadmap.md](roadmap.md).
-
-This is an independent add-on for T3 Code and is not affiliated with, endorsed
-by, or maintained by T3 Tools, Inc.
