@@ -1,0 +1,50 @@
+# Python and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Virtual environments and local tool directories
+.venv/
+venv/
+.tox/
+.nox/
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Local runtime files: keep real configuration, memory and state outside the checkout
+# ($PA_CONFIG_DIR, $PA_STATE_DIR and your private Inbox workspace).
+/config/
+/state/
+/logs/
+/outbox/
+/inbox/
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+*.jsonl
+profile.toml
+inbox.json
+cards.json
+projects.json
+hosts.json
+routes.json
+expected-runs.json
+# Shipped templates, examples and synthetic test fixtures are never runtime files.
+!personal_agent/templates/**
+!examples/**
+!tests/fixtures/**

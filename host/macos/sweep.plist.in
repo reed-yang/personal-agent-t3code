@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- LaunchAgent template rendered by `pa init`. Runs `pa sweep` every five minutes when [modules] sweep = true. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{label}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{pa}}</string>
+    <string>sweep</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{home}}</string>
+    <key>PATH</key>
+    <string>{{path}}</string>
+    <key>PA_CONFIG_DIR</key>
+    <string>{{config_dir}}</string>
+    <key>PA_STATE_DIR</key>
+    <string>{{state_dir}}</string>
+    <key>T3_BIN</key>
+    <string>{{t3_bin}}</string>
+    <!-- if t3_home -->
+    <key>T3CODE_HOME</key>
+    <string>{{t3_home}}</string>
+    <!-- end -->
+  </dict>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>{{log_dir}}/sweep.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{log_dir}}/sweep.log</string>
+</dict>
+</plist>

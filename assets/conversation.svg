@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800" viewBox="0 0 400 800" role="img" aria-labelledby="title desc">
+  <title id="title">A conversation with the personal agent in the T3 mobile app</title>
+  <desc id="desc">Fictional example. The user asks the agent to fix failing tests in a repository; the agent starts a background agent. While it runs, the user asks how much disk space is left and gets an answer. Later the agent reports the fix in the same thread and asks with a card whether to merge. The user then sets a standing instruction, which the agent saves to memory.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; }
+    .me { fill: #ffffff; }
+    .agent { fill: #111827; }
+    .muted { fill: #6b7280; font-size: 12px; }
+    .title { fill: #111827; font-size: 17px; font-weight: 600; }
+    .bold { fill: #111827; font-weight: 600; }
+  </style>
+
+  <!-- Phone frame and screen -->
+  <rect x="10" y="10" width="380" height="780" rx="46" fill="#1f2937"/>
+  <rect x="22" y="22" width="356" height="756" rx="36" fill="#f9fafb"/>
+  <rect x="160" y="32" width="80" height="22" rx="11" fill="#1f2937"/>
+
+  <!-- Thread header -->
+  <text x="200" y="80" text-anchor="middle" class="title">Inbox</text>
+  <text x="200" y="98" text-anchor="middle" class="muted">Pinned · personal agent</text>
+  <line x1="22" y1="112" x2="378" y2="112" stroke="#e5e7eb"/>
+
+  <!-- You: dispatch a coding task -->
+  <rect x="100" y="126" width="264" height="56" rx="18" fill="#2563eb"/>
+  <text x="114" y="150" class="me">The web-app tests failed last</text>
+  <text x="114" y="170" class="me">night. Fix it if it's simple.</text>
+
+  <!-- Agent: one line about what it started -->
+  <rect x="36" y="192" width="256" height="56" rx="18" fill="#e5e7eb"/>
+  <text x="50" y="216" class="agent">Started a background agent on</text>
+  <text x="50" y="236" class="agent">web-app. I'll report back here.</text>
+
+  <!-- You: a small question while the child runs -->
+  <rect x="140" y="258" width="224" height="38" rx="18" fill="#2563eb"/>
+  <text x="154" y="282" class="me">How much disk space is left?</text>
+
+  <!-- Agent: answered directly -->
+  <rect x="36" y="306" width="182" height="38" rx="18" fill="#e5e7eb"/>
+  <text x="50" y="330" class="agent">184 GB free of 512 GB.</text>
+
+  <text x="200" y="370" text-anchor="middle" class="muted">12 minutes later</text>
+
+  <!-- Agent: the child's result, reported in the same thread -->
+  <rect x="36" y="382" width="288" height="76" rx="18" fill="#e5e7eb"/>
+  <text x="50" y="406" class="agent">web-app: a dependency update broke</text>
+  <text x="50" y="426" class="agent">a date test. Fixed on fix-date-test;</text>
+  <text x="50" y="446" class="agent">all 214 tests pass.</text>
+
+  <!-- Decision card -->
+  <rect x="36" y="468" width="292" height="114" rx="16" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="52" y="494" class="bold">Merge fix-date-test into main?</text>
+  <text x="52" y="514" class="muted">Recommended: Merge</text>
+  <rect x="52" y="530" width="118" height="38" rx="10" fill="#2563eb"/>
+  <text x="111" y="554" text-anchor="middle" class="me">Merge</text>
+  <rect x="182" y="530" width="130" height="38" rx="10" fill="#f3f4f6" stroke="#d1d5db"/>
+  <text x="247" y="554" text-anchor="middle" class="agent">Keep the branch</text>
+
+  <!-- You: a standing instruction -->
+  <rect x="112" y="598" width="252" height="56" rx="18" fill="#2563eb"/>
+  <text x="126" y="622" class="me">From now on, keep test reports</text>
+  <text x="126" y="642" class="me">to three lines.</text>
+
+  <!-- Agent: saved to memory -->
+  <rect x="36" y="664" width="252" height="38" rx="18" fill="#e5e7eb"/>
+  <text x="50" y="688" class="agent">Saved as a standing instruction.</text>
+
+  <!-- Composer -->
+  <rect x="36" y="718" width="328" height="40" rx="20" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="56" y="743" class="muted" style="font-size: 14px;">Message</text>
+</svg>

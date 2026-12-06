@@ -1,0 +1,23 @@
+{
+  "language": "{{agent.language}}",
+  "autoMemoryEnabled": false,
+  "bashOutputMaxChars": 5000,
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-compact.sh\""}
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/reply-guard.py\"", "timeout": 10},
+          {"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory-snapshot.sh\"", "timeout": 20}
+        ]
+      }
+    ]
+  }
+}

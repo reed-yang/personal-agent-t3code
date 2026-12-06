@@ -1,0 +1,77 @@
+# Personal agent profile.
+#
+# `pa init` reads this file from $PA_CONFIG_DIR/profile.toml (default
+# ~/.config/personal-agent/profile.toml). After changing it, run
+# `pa init --update` to re-render the Inbox rules, Claude Code settings and
+# hooks, or `pa init` to also apply module and service changes.
+# Every key is optional; a missing key keeps the value shown here.
+
+[agent]
+# The agent's name. It appears in its rules and in thread titles ("PA Inbox").
+name = "PA"
+# The language every reply to you is written in, in plain words: "English",
+# "Simplified Chinese", "Japanese", "German", ... For a language that is not
+# written in Latin script (Chinese, Japanese, Korean, Russian, ...), a Claude
+# Code Stop hook asks once for a rewrite when a reply comes back without it.
+language = "English"
+# Longest normal reply, in lines. Longer detail goes into an expandable report.
+reply_max_lines = 8
+
+[workspace]
+# A private git folder holding the agent's rules (AGENTS.md and CLAUDE.md),
+# its memory (MEMORY.md and knowledge/) and its Claude Code hooks. `pa init`
+# creates it and registers it as a T3 project. Memory files are never
+# overwritten.
+inbox = "~/personal-agent/inbox"
+# Folder of the confirmation card thread, used only with [modules] cards.
+# Empty: a "cards" folder next to the inbox folder.
+cards = ""
+
+[t3]
+# The t3 command. Empty: $T3_BIN, then `t3` on PATH, then ~/.local/bin/t3.
+bin = ""
+# T3 data directory, passed to t3 as --base-dir. Empty: T3's own default
+# (~/.t3, or $T3CODE_HOME).
+base_dir = ""
+
+[models.front]
+# The model you talk to in the Inbox thread. `provider` is a T3 provider
+# instance id; the built-in ones are "claudeAgent" (Claude Code) and "codex".
+# The rules and hooks are written for Claude Code.
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+# Reasoning effort, passed as the model option `reasoningEffort` to instances
+# whose id starts with "codex" and as `effort` to all others. "" keeps the
+# model's default; use "" for providers that have no effort option.
+effort = "high"
+
+[models.worker]
+# The model that child agents run on when the agent delegates a task. The
+# confirmation card thread ([modules] cards) uses it too.
+provider = "codex"
+model = "gpt-6-astra"
+effort = "high"
+
+[autonomy]
+# "ask": the agent asks you before spending money, sending messages as you,
+# deleting data or signing in to new accounts.
+# "trusted": it acts when a request clearly calls for it and reports what it did.
+level = "ask"
+# Extra standing rules appended to the Inbox rules, one string each, e.g.
+# notes = ["Keep weekends free of scheduled work."]
+notes = []
+
+[modules]
+# Confirmation cards: open decisions also appear as tappable cards in a second
+# thread. Adds a LaunchAgent that runs `pa relay cards` every 30 seconds. The
+# card thread must be switched to Plan mode in T3 once.
+cards = false
+# Health sweep: a LaunchAgent runs `pa sweep` every five minutes and reports
+# new problems to the Inbox.
+sweep = false
+# Daily brief: the agent schedules a morning summary in the Inbox thread.
+brief = false
+
+[services]
+# Prefix of the LaunchAgent labels: <prefix>.sweep and <prefix>.cards.
+label_prefix = "local.personal-agent"

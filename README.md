@@ -1,0 +1,244 @@
+# personal-agent-t3code
+
+**A personal agent that lives on your own always-on Mac, built on T3 Code and run entirely from your phone.**
+
+You talk to one conversation in the T3 mobile app. Behind it, an agent on a Mac
+you own answers small requests itself, hands larger work such as code changes,
+research and errands to background agents, and reports the result in the same
+thread. It works with your logged-in sessions, your files and repositories, and
+the machines you link to it. It remembers what you tell it in plain Markdown
+that you can read, correct and roll back. You never open a terminal to keep it
+going: you only chat.
+
+An unofficial add-on for T3 Code. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Roadmap](#roadmap) · [Recipes](docs/recipes.md) · [Contributing](CONTRIBUTING.md)
+
+<p align="center">
+  <img src="assets/conversation.svg" width="360" alt="A phone showing one pinned thread: the user asks the agent to fix failing tests, asks a quick question while a background agent works, receives the fix with a merge card, and sets a standing instruction.">
+</p>
+<p align="center"><sub>Illustration with fictional content.</sub></p>
+
+## Why
+
+Hosted personal agents run on the vendor's machine, with the vendor's browser
+and storage. They start without your logged-in sessions, without the
+repository holding your uncommitted work, and without the GPU server you run
+experiments on. When a website blocks the vendor's browser, the task stops.
+
+An always-on Mac at home already has all of that. An agent that runs there uses
+those sessions instead of rebuilding them, and you decide which models and
+providers it uses and what leaves the machine. The same agent can triage your
+mail, fix a failing test and start a nightly experiment on a linked GPU host,
+because all three are programs on machines you own.
+
+[T3 Code](https://github.com/pingdotgg/t3code) is the base. It is a desktop, web
+and mobile front end for coding agents such as Claude Code and Codex, and it has
+grown into a runtime for them: durable threads, background agents that wake
+their parent when they finish, scheduled tasks, workflows with durable waits,
+linked machines, inline HTML reports, private secret cards, and a phone app
+with question cards and push notifications. This project adds the rest of a
+personal agent: one conversation as the front door, a memory, rules for when
+to ask and when to act, and health checks. It is an add-on to stock T3 Code,
+not a fork, and it works with the official app and any provider T3 supports.
+
+It assumes you can only chat. The agent works through its own tool and setup
+problems, and asks you only for what needs you: a sign-in, a payment or
+anything irreversible, or a decision that changes direction. Each of those
+arrives as one tappable card with a recommendation.
+
+More in [docs/motivation.md](docs/motivation.md).
+
+## What it does
+
+**One conversation.** One pinned thread that never ends is the whole interface.
+A strong model reads every message, answers small requests in a few lines, and
+hands anything larger to background agents. It tells you in one line what it
+started; when a background agent finishes, its completion wakes the thread and
+you get the result, not the process. Details come as a report sized for a phone
+screen. *In v0.1.*
+
+**Memory you can read, correct and version.** What the agent knows about you is
+`MEMORY.md` plus topic notes in `knowledge/`, loaded on every turn and committed
+to git after every turn. Ask what it remembers and where each item came from,
+correct it, or tell it to forget something. Only your own words set
+preferences; what a background agent reports is kept as dated evidence about
+what works on your machine. *In v0.1.*
+
+**Background agents for coding and chores.** Code changes go to T3 coding
+agents on branches and worktrees of your repositories on the Mac, so work
+continues while your laptop is closed. Errands such as mail or calendar work
+go to background agents that read what the memory already knows about your
+accounts. Recurring work runs as T3 scheduled tasks bound to the conversation.
+*In v0.1. Coming: ready-made chores such as price monitors that count what they
+verified and what was blocked, and never report a partial check as "nothing
+found".*
+
+**Human-guided auto-research.** You give the question, your hypotheses and a
+budget. A T3 workflow runs each stage on a linked GPU or CPU host, a fixed
+verifier script checks the evidence, results are compared against a measured
+noise floor, and a short visual report reaches your phone at each checkpoint.
+You continue, revise or stop, or set a standing budget within which the agent
+decides. *Coming: it runs in the deployment this project grew from and is being
+generalized for release.*
+
+**Self-improvement through chat.** The agent's rules and code are files in git.
+Ask it to work differently and it sends a coding agent to make the change, run
+the tests and reinstall; every change is a commit you can review or revert.
+Later, it proposes such changes itself from the failures and corrections it has
+recorded. *In v0.1, the agent changes its own profile and standing rules when
+you ask, re-renders them with `pa init --update` and tells you what changed.
+Coming: code changes through a coding agent, which already run in the
+deployment this project grew from.*
+
+**Daily brief, health checks and decision cards.** Each morning a brief lists
+what ran, what failed, what is waiting for you and the state of the system. A
+health sweep runs every five minutes without a model and reports missed
+schedules, stalled runs and overdue decisions. When a workflow needs your
+decision, it arrives as a card; each answer counts exactly once, and a late or
+duplicate answer authorizes nothing. *In v0.1, as opt-in modules.*
+
+## Quick start
+
+You need an always-on Mac running T3 Code, the T3 mobile app, a Claude Code or
+Codex login on the Mac, and [uv](https://docs.astral.sh/uv/).
+
+```sh
+t3 up        # set up remote access and the T3 background service
+t3 pair      # scan the printed QR code with the T3 app on your phone
+uv tool install git+https://github.com/reed-yang/personal-agent-t3code
+pa init      # write ~/.config/personal-agent/profile.toml and stop for review
+pa init      # create the Inbox workspace, register it in T3 and start the Inbox thread
+```
+
+Then open the T3 app, find the new thread "PA Inbox" and pin it. Say hello.
+That thread is your agent from now on.
+
+The first `pa init` copies the [example profile](examples/profile.toml) and
+stops so you can review it; `pa init --yes` continues with the example's values
+instead. The default profile uses Claude Code for the conversation and Codex
+for background agents. If you use only one of them, set your models in the
+profile before the second run.
+
+`pa doctor` checks the setup without changing anything. [docs/install.md](docs/install.md)
+covers each step in detail, push notifications through T3 Connect, and the
+optional modules (confirmation cards, health sweep, daily brief).
+[docs/configuration.md](docs/configuration.md) lists every setting in
+`profile.toml`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  phone["T3 mobile app<br/>(your phone)"]
+  subgraph mac["Always-on Mac"]
+    server["T3 server"]
+    inbox["Inbox thread<br/>front model + rules"]
+    memory[("Inbox workspace in git<br/>MEMORY.md, knowledge/")]
+    children["Background agents<br/>(delegate_task)"]
+    jobs["pa jobs and schedules<br/>sweep, brief, cards"]
+    flows["T3 workflows"]
+  end
+  host["Linked host (optional)<br/>Linux or GPU server"]
+
+  phone <-->|"pairing or T3 Connect"| server
+  server --> inbox
+  inbox <-->|"read every turn,<br/>commit after every turn"| memory
+  inbox -->|"dispatch"| children
+  children -->|"completion wakes the thread"| inbox
+  jobs -->|"health findings, brief, card taps"| inbox
+  flows -->|"checkpoints that need you"| inbox
+  children -.->|"environment link"| host
+```
+
+- **The Inbox thread** is a normal T3 thread in a private workspace on the Mac.
+  Its rules tell the front model when to answer, when to dispatch, how to write
+  for a phone, and when to ask you.
+- **Background agents** are started with T3's `delegate_task` in async mode.
+  Each gets a short brief, works in its own branch or worktree when it touches
+  a repository, and returns a result, an optional report and lessons learned.
+- **The `pa` command** does the deterministic parts without a model: it relays
+  workflow decisions exactly once, shows them as confirmation cards, runs the
+  health sweep, builds the daily brief and checks the host.
+- **Memory** is Markdown in the Inbox workspace. Claude Code hooks commit it
+  after each turn and restate the reply contract after a context compaction.
+
+The full picture, including every message type, is in
+[docs/architecture.md](docs/architecture.md). How the never-ending conversation
+stays affordable is in [docs/context-and-memory.md](docs/context-and-memory.md),
+and which T3 features are used for what is in
+[docs/t3-integration.md](docs/t3-integration.md).
+
+## Recipes and ecosystem
+
+The core is one conversation, a memory and a few deterministic tools. What makes
+a personal agent useful is everything people teach it to do, and that is where
+contributions count most:
+
+- **Chores**: a recurring job with an offline fake, a stated set of permissions
+  and an honest partial report. Price monitors, mail triage, backup checks.
+- **PA skills**: instructions that teach the agent one task, such as turning a
+  background agent's result into a phone-sized report.
+- **Research campaign templates and workers**: a registered question, a budget,
+  stop rules, a verifier, and a worker that runs on a linked host.
+- **Host recipes**: tested setups for other machines and networks, such as a
+  Linux GPU worker linked to the Mac.
+- **Memory and knowledge layouts**: empty templates for topics like mail,
+  calendar or travel accounts, with fields for source and date checked.
+
+[docs/recipes.md](docs/recipes.md) explains how to write each one and what
+evidence a contribution needs. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+development setup and the pull request checklist. Not a coder? A setup report
+from a machine we have not tested, or a request for a chore you want, helps
+too: open an issue.
+
+## Roadmap
+
+**v0.1 (this release):** the Inbox (one pinned thread, a rules template,
+Markdown memory committed after each turn, Claude Code hooks), `pa init`,
+exactly-once checkpoint relay, confirmation cards, the health sweep, the daily
+brief, `pa doctor`, routes, the project cache, and the `pa-ask` and
+`relay-toy` workflows.
+
+**Coming:**
+
+- Research campaigns: registration, the stage workflow with a fixed verifier
+  and noise floor, phone reports, and a toy worker that runs without a GPU.
+- Chores: price and availability monitors with per-site counters, and
+  outward actions (send, book, pay) bound to an exact object and a one-time
+  approval card.
+- Moving threads from a laptop to the always-on Mac with T3 thread moves,
+  after a preflight check.
+- Multi-host workers on linked Linux and GPU machines, and an outage watcher
+  on a second machine that reports when the Mac goes down.
+- Notification forwarding: important macOS notifications and dialogs as
+  classified alerts in the conversation.
+- Self-improvement through chat: the agent changes its own rules and code
+  through a coding agent, with tests and a commit per change, and proposes
+  changes from its recorded failures.
+- More providers and channels: memory and compaction hooks for providers
+  other than Claude Code, and decision cards inside the main conversation.
+
+Details and acceptance criteria are in [docs/roadmap.md](docs/roadmap.md).
+
+## Trust
+
+The agent runs with your macOS user's access to files, signed-in tools and
+linked machines; that access is the point of running it on your own Mac.
+Everything the agent reads, including your messages, its memory, files and
+command output, goes to the model provider you choose; the `pa` tool itself
+talks only to your local T3 server. How much the agent may do without asking is
+yours to set in `profile.toml`, and [docs/trust-model.md](docs/trust-model.md)
+explains what is enforced, what is an instruction to the model, and how to
+restrict it further.
+
+## Contributing
+
+Contributions of every size are welcome: a recipe, a host report, a bug fix, a
+sharper sentence in the docs. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). T3 Code is a separate project with its own license and
+trademark policy; this add-on does not include or modify its code.

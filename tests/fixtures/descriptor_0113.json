@@ -1,0 +1,10 @@
+{
+ "environmentId": "00000000-0000-4000-8000-000000000001",
+ "label": "home-mac",
+ "serverVersion": "0.1.13",
+ "databaseMigration": 119,
+ "capabilities": {
+  "repositoryIdentity": true,
+  "connectionProbe": true
+ }
+}
