@@ -1,9 +1,12 @@
 import json
+import plistlib
 import shlex
 from pathlib import Path
 
 import pytest
 
+from personal_agent import doctor
+from personal_agent.__main__ import main
 from personal_agent.doctor import collect, evaluate, probe_script
 from personal_agent.hosts import Host
 
@@ -42,6 +45,68 @@ def test_required_feature_off_is_a_problem():
     assert evaluate(raw(D0113), None, ("workflows", "linked-environments")).problems == []
 
 
+DENY = {"limits": {"linkedEnvironments": False}}
+LOCKED = {"settings": {"linkedEnvironmentsEnabled": {"locked": True, "value": False}}}
+
+
+@pytest.mark.parametrize("version, settings, policy, expected", [
+    ("0.1.15", {}, {}, False),
+    ("0.1.15", ON, DENY, True),
+    ("0.1.16", {}, {}, True),
+    ("0.1.16", ON, DENY, False),
+    ("0.1.16", ON, LOCKED, False),
+    ("0.1.16", {}, {"settings": {"linkedEnvironmentsEnabled": {"value": False, "locked": False}}}, True),
+    ("0.1.16", {}, dict(LOCKED, limits={"linkedEnvironments": True}), True),
+    ("0.1.16-nightly.1", {"linkedEnvironmentsEnabled": False}, {}, True),
+    ("0.1.17", None, {}, True),
+    ("0.1.16", ON, None, None),
+    (None, ON, {}, None),
+    ("unknown", ON, {}, None),
+])
+def test_link_requirements_follow_the_server(version, settings, policy, expected):
+    data = dict(raw({"serverVersion": version}, version=None, settings=settings), policy=policy)
+    report = evaluate(data, None)
+    assert report.linked_environments_enabled is expected
+    assert report.problems == []
+    suffix = "unknown" if expected is None else "disabled"
+    assert evaluate(data, None, ("linked-environments",)).problems == (
+        [] if expected else [f"linked-environments-{suffix}"])
+
+
+def test_invalid_flags_are_not_truthy():
+    invalid = {"workflowsEnabled": "false", "linkedEnvironmentsEnabled": 1}
+    report = evaluate(raw(D0113, settings=invalid), None)
+    assert report.workflows_enabled is report.linked_environments_enabled is None
+
+
+def test_server_version_takes_precedence_over_cli():
+    data = raw({"serverVersion": "0.1.16"}, version="t3 v0.1.15", settings={})
+    assert evaluate(data, None).linked_environments_enabled is True
+    assert evaluate(raw({}, version="t3 v0.1.16", settings={}), None).linked_environments_enabled is True
+
+
+def test_unknown_features_in_text_and_json(monkeypatch, capsys):
+    from tests.test_cli import fake_doctor
+    fake_doctor(monkeypatch, None)
+    assert main(["doctor"]) == 0
+    assert "workflows=unknown linkedEnvironments=unknown" in capsys.readouterr().out
+    assert main(["doctor", "--json", "--require", "workflows", "--require", "linked-environments"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["workflows_enabled"] is report["linked_environments_enabled"] is None
+    assert report["problems"] == ["workflows-unknown", "linked-environments-unknown"]
+
+
+def test_unknown_workflows_still_read_by_sweep_and_brief(monkeypatch, capsys):
+    from tests.test_cli import fake_doctor
+    fake_doctor(monkeypatch, None)
+    assert main(["sweep", "--json", "--no-alert"]) == 0
+    findings = json.loads(capsys.readouterr().out)["findings"]
+    assert "sweep-input-failed:workflow-list" in {f["id"] for f in findings}
+    assert main(["brief", "--json"]) == 0
+    health = json.loads(capsys.readouterr().out)["health"]
+    assert "brief-input-failed:workflow-list" in {f["id"] for f in health}
+
+
 def test_unknown_required_feature():
     with pytest.raises(ValueError, match="unknown feature"):
         evaluate(raw(D0113), None, ("telepathy",))
@@ -78,16 +143,97 @@ def test_probe_uses_the_host_port_home_and_local_binary(monkeypatch):
     assert "(t3 --version" in remote and ":3773/" in remote and "PA_T3_HOME='~/.t3'" in remote
 
 
-def test_collect_reads_settings_without_a_server(tmp_path, monkeypatch):
-    # No server and no t3 binary: the descriptor is unreachable, the settings still read.
-    home = tmp_path / "t3home"
-    (home / "userdata").mkdir(parents=True)
-    (home / "userdata" / "settings.json").write_text(json.dumps({
+@pytest.fixture
+def probe(tmp_path, monkeypatch):
+    # Use synthetic policy files and a closed loopback port on either platform.
+    host = Host("local", None, "local", "zsh", port=9, t3_home=str(tmp_path))
+    (tmp_path / "userdata").mkdir()
+    script = (probe_script(host)
+              .replace("/Library/Managed Preferences/com.t3tools.t3code.plist", str(tmp_path / "profile.plist"))
+              .replace("/Library/Application Support/T3Code/policy.json", str(tmp_path / "mac.json"))
+              .replace("/etc/t3code/policy.json", str(tmp_path / "linux.json")))
+
+    def read(platform="linux"):
+        monkeypatch.setattr(doctor, "probe_script", lambda host: script.replace("sys.platform", repr(platform)))
+        return collect(host)
+    return read
+
+
+def test_collect_reads_settings_without_a_server(tmp_path, probe):
+    (tmp_path / "userdata" / "settings.json").write_text(json.dumps({
         "workflowsEnabled": True,
         "providerInstances": {"codex_main": {"apiKey": "never-read"}, "off": {"enabled": False}}}))
-    # A closed loopback port, so no real server answers.
-    out = collect(Host("local", None, "local", "zsh", port=9, t3_home=str(home)))
+    out = probe()
     assert out["version"] is None and out["descriptor"] is None
     assert out["settings"] == {"workflowsEnabled": True, "providerInstances": ["codex_main"]}
     assert "never-read" not in json.dumps(out)
     assert evaluate(out, None).problems == ["descriptor-unreachable"]
+
+
+def test_absent_settings_and_policy_use_defaults(probe):
+    data = probe()
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    report = evaluate(data, None)
+    assert report.workflows_enabled is False and report.linked_environments_enabled is True
+    data["descriptor"] = D0113
+    assert evaluate(data, None).linked_environments_enabled is False
+
+
+@pytest.mark.parametrize("contents", [None, "{", "[]", '{"workflowsEnabled":"never-read"}'],
+                         ids=["unreadable", "malformed", "not-object", "not-boolean"])
+def test_failed_settings_are_not_defaults(tmp_path, probe, contents):
+    path = tmp_path / "userdata" / "settings.json"
+    if contents is None:
+        path.mkdir()
+    else:
+        path.write_text(contents)
+    data = probe()
+    assert "never-read" not in json.dumps(data)
+    data["descriptor"] = D0113
+    report = evaluate(data, None, ("workflows", "linked-environments"))
+    assert report.problems == ["workflows-unknown", "linked-environments-unknown"]
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None).linked_environments_enabled is True
+
+
+@pytest.mark.parametrize("platform, filename", [("linux", "linux.json"), ("darwin", "mac.json")])
+def test_policy_file(tmp_path, probe, platform, filename):
+    policy = tmp_path / filename
+    policy.write_text(json.dumps(dict(DENY, settings={"other": "never-read"})))
+    data = probe(platform)
+    assert "never-read" not in json.dumps(data)
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None).linked_environments_enabled is False
+    policy.write_text("{")
+    data = probe(platform)
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None, ("linked-environments",)).problems == ["linked-environments-unknown"]
+    assert evaluate(data, None).workflows_enabled is False
+
+
+@pytest.mark.parametrize("contents", [None, '{"limits":[]}', '{"limits":{"linkedEnvironments":"never-read"}}'])
+def test_unreadable_or_invalid_policy(tmp_path, probe, contents):
+    policy = tmp_path / "linux.json"
+    if contents is None:
+        policy.mkdir()
+    else:
+        policy.write_text(contents)
+    data = probe()
+    assert "never-read" not in json.dumps(data)
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None).linked_environments_enabled is None
+
+
+def test_mac_profile_precedes_policy_file(tmp_path, probe):
+    (tmp_path / "mac.json").write_text("{}")
+    profile = tmp_path / "profile.plist"
+    profile.write_bytes(plistlib.dumps({"PayloadType": "never-read", "Forced": [
+        {"mcx_preference_settings": LOCKED}]}))
+    data = probe("darwin")
+    assert "never-read" not in json.dumps(data)
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None).linked_environments_enabled is False
+    profile.write_text("invalid")
+    data = probe("darwin")
+    data["descriptor"] = {"serverVersion": "0.1.16"}
+    assert evaluate(data, None).linked_environments_enabled is None

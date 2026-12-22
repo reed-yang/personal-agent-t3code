@@ -122,10 +122,10 @@ agent, and report the result in the same thread when it finishes.
 pa doctor
 ```
 
-`pa doctor` is read-only. It prints the server and CLI versions, whether the
-Labs features Workflows and linked environments are on, and any problems;
-`pa doctor --json` adds the environment ID and provider instance names. Add
-`--require workflows` if you use the workflows below.
+`pa doctor` is read-only. It prints the server and CLI versions, the status of
+Workflows and linked environments, and any problems. `pa doctor --json` adds
+the environment ID and provider instance names. Add `--require workflows` or
+`--require linked-environments` to report `off` or `unknown` as a problem.
 
 ## 7. Push notifications (optional)
 
@@ -188,10 +188,11 @@ t3 workflow start relay-toy --key relay-test-1 --input '{"question": "Continue t
 If the T3 server cannot find `t3` on its own `PATH`, add `"t3Bin": "<full path
 of t3>"` to the input.
 
-**Linked hosts.** To let children run on another machine, such as a Linux GPU
-server, turn on **Settings → Labs → Linked environments** and link that host
-in T3. The front model finds it with `t3_environment_links`. Worker recipes for
-linked hosts are on the [roadmap](roadmap.md).
+**Linked hosts.** Link the other machine in T3. From T3 0.1.16, links are on
+unless a managed policy disables them. On earlier versions, first turn on
+**Settings → Labs → Linked environments**. The front model finds linked hosts
+with `t3_environment_links`. Worker recipes for linked hosts are on the
+[roadmap](roadmap.md).
 
 ## Uninstall
 
