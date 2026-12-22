@@ -25,7 +25,7 @@ FEATURES = {"workflows": "workflows_enabled", "linked-environments": "linked_env
 
 # Runs on the host with python3 >= 3.8. A failed read leaves its section empty.
 _PROBE = r"""
-printf '@@version\n'; (@T3@ --version 2>/dev/null | head -1) || true
+printf '@@version\n'; (v=$(@T3@ --version 2>/dev/null) && printf '%s\n' "$v" | head -1) || true
 printf '@@descriptor\n'; curl -fsS --max-time 5 @URL@ 2>/dev/null || true
 printf '\n@@settings\n'
 PA_T3_HOME=@T3HOME@ python3 - <<'PY' 2>/dev/null || true
@@ -35,10 +35,8 @@ try:
     d = json.load(open(p))
 except FileNotFoundError:
     d = {}
-out = {k: d[k] for k in ("workflowsEnabled", "linkedEnvironmentsEnabled",
-                         "continueThreadsAfterServerUpdate") if k in d}
-if not all(isinstance(v, bool) for v in out.values()):
-    raise ValueError
+out = {k: d[k] if isinstance(d[k], bool) else None for k in (
+    "workflowsEnabled", "linkedEnvironmentsEnabled", "continueThreadsAfterServerUpdate") if k in d}
 pi = d.get("providerInstances", {})
 out["providerInstances"] = sorted(k for k, v in pi.items()
                                   if not (isinstance(v, dict) and v.get("enabled") is False))

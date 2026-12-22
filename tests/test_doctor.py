@@ -86,24 +86,24 @@ def test_server_version_takes_precedence_over_cli():
 
 
 def test_unknown_features_in_text_and_json(monkeypatch, capsys):
-    from tests.test_cli import fake_doctor
+    from tests.test_cli import fake_doctor, out_json
     fake_doctor(monkeypatch, None)
     assert main(["doctor"]) == 0
     assert "workflows=unknown linkedEnvironments=unknown" in capsys.readouterr().out
     assert main(["doctor", "--json", "--require", "workflows", "--require", "linked-environments"]) == 1
-    report = json.loads(capsys.readouterr().out)
+    report = out_json(capsys)
     assert report["workflows_enabled"] is report["linked_environments_enabled"] is None
     assert report["problems"] == ["workflows-unknown", "linked-environments-unknown"]
 
 
 def test_unknown_workflows_still_read_by_sweep_and_brief(monkeypatch, capsys):
-    from tests.test_cli import fake_doctor
+    from tests.test_cli import fake_doctor, out_json
     fake_doctor(monkeypatch, None)
     assert main(["sweep", "--json", "--no-alert"]) == 0
-    findings = json.loads(capsys.readouterr().out)["findings"]
+    findings = out_json(capsys)["findings"]
     assert "sweep-input-failed:workflow-list" in {f["id"] for f in findings}
     assert main(["brief", "--json"]) == 0
-    health = json.loads(capsys.readouterr().out)["health"]
+    health = out_json(capsys)["health"]
     assert "brief-input-failed:workflow-list" in {f["id"] for f in health}
 
 
@@ -140,7 +140,7 @@ def test_probe_uses_the_host_port_home_and_local_binary(monkeypatch):
     assert "http://127.0.0.1:4000/.well-known/t3/environment" in local
     assert "PA_T3_HOME='~/t3 data' python3" in local
     remote = probe_script(Host("home-mac", None, "home-mac", "zsh"))
-    assert "(t3 --version" in remote and ":3773/" in remote and "PA_T3_HOME='~/.t3'" in remote
+    assert "$(t3 --version" in remote and ":3773/" in remote and "PA_T3_HOME='~/.t3'" in remote
 
 
 @pytest.fixture
@@ -179,8 +179,9 @@ def test_absent_settings_and_policy_use_defaults(probe):
     assert evaluate(data, None).linked_environments_enabled is False
 
 
-@pytest.mark.parametrize("contents", [None, "{", "[]", '{"workflowsEnabled":"never-read"}'],
-                         ids=["unreadable", "malformed", "not-object", "not-boolean"])
+@pytest.mark.parametrize("contents", [
+    None, "{", "[]", '{"workflowsEnabled":"never-read","linkedEnvironmentsEnabled":1}'],
+    ids=["unreadable", "malformed", "not-object", "not-boolean"])
 def test_failed_settings_are_not_defaults(tmp_path, probe, contents):
     path = tmp_path / "userdata" / "settings.json"
     if contents is None:
@@ -194,6 +195,24 @@ def test_failed_settings_are_not_defaults(tmp_path, probe, contents):
     assert report.problems == ["workflows-unknown", "linked-environments-unknown"]
     data["descriptor"] = {"serverVersion": "0.1.16"}
     assert evaluate(data, None).linked_environments_enabled is True
+
+
+def test_one_invalid_flag_leaves_the_other_settings_readable(tmp_path, probe):
+    (tmp_path / "userdata" / "settings.json").write_text(json.dumps({
+        "workflowsEnabled": True, "linkedEnvironmentsEnabled": None, "providerInstances": {"one": {}}}))
+    assert probe()["settings"] == {"workflowsEnabled": True, "linkedEnvironmentsEnabled": None,
+                                   "providerInstances": ["one"]}
+
+
+def test_output_of_a_failed_version_command_is_not_a_version(tmp_path, monkeypatch, probe):
+    t3 = tmp_path / "t3"
+    t3.write_text("#!/bin/sh\necho 't3 v0.1.16'\n")
+    t3.chmod(0o755)
+    monkeypatch.setenv("T3_BIN", str(t3))
+    host = Host("local", None, "local", "zsh", port=9, t3_home=str(tmp_path))
+    assert collect(host)["version"] == "t3 v0.1.16"
+    t3.write_text("#!/bin/sh\necho 'error: need t3 >=0.1.16'\nexit 1\n")
+    assert collect(host)["version"] is None
 
 
 @pytest.mark.parametrize("platform, filename", [("linux", "linux.json"), ("darwin", "mac.json")])
