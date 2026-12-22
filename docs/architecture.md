@@ -212,7 +212,7 @@ timer for a module you leave off; all modules are off by default.
 
 ## Where things run
 
-Everything in v0.1 runs on one Mac: the T3 server, the Inbox, the `pa` jobs
+Everything runs on one Mac: the T3 server, the Inbox, the `pa` jobs
 and the memory. A child agent can run on a linked host through a T3
 environment link, which T3 supports today; reports are rendered on the Mac,
 because an `html_render` report is viewable only from the environment that

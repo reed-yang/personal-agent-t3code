@@ -5,12 +5,16 @@ grew from. They come to the public release once they are separated from that
 deployment's data and covered by tests that anyone can run. Each item under
 Next says what "done" means.
 
-## Shipped in v0.1
+## Shipped
+
+In v0.2 alpha: a private task list, `pa-ask` outcomes that name their source, and
+the first, experimental version of [private tool changes](improve.md). See the
+[changelog](../CHANGELOG.md). In v0.1:
 
 | Module | What it is |
 |---|---|
 | Inbox | One pinned T3 thread as the single conversation; rules rendered from `profile.toml`; answer-or-dispatch with async `delegate_task`; results reported in the same thread |
-| Memory | `MEMORY.md` and `knowledge/` in a git workspace, committed after every turn; view, correct and forget in chat; attribution by source |
+| Memory | `MEMORY.md`, `knowledge/` and, since v0.2, `private/tasks.md` in a git workspace, committed after every turn; view, correct and forget in chat; attribution by source |
 | Claude Code hooks | Memory snapshot, post-compaction reminder, reply-language check; trimmed fixed context |
 | `pa init` | Profile, workspace, T3 project and Inbox thread in one command; re-render with `--update` |
 | Checkpoint relay | Ledger by report version, checks on reported source labels and deadlines, deduplicated signals and confirmation in T3 |

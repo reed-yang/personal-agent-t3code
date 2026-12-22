@@ -93,7 +93,7 @@ Workflows do not run in a thread you chose, so a workflow that starts agent
 steps can take its model from a separate route registry
 (`$PA_CONFIG_DIR/routes.json`), which maps a role (`chores` for chore
 workflows, `reporting` for report and checkpoint threads) to a host, provider
-instance and model. The two workflows in v0.1 start no agent steps and do not
+instance and model. The two included workflows start no agent steps and do not
 read it. `pa routes show|check|set` reads and changes it, for example
 `pa routes set chores --host local --instance codex --model gpt-6-astra`.
 `set` refuses an instance the host does not have, `check` should print `ok`

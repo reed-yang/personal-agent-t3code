@@ -5,9 +5,8 @@ nothing, and does not import T3's packages or read its database. It uses the
 `t3` CLI, the MCP tools T3 gives models inside a thread, workflow files,
 scheduled tasks and the official mobile app.
 
-**Tested with:** T3 Code `0.1.14-nightly.20261203.5637` on macOS, with the T3
-iOS app. Other versions are untested; `pa doctor` reports what your server
-lacks.
+**Tested with:** T3 Code `0.1.16` on macOS, with the T3 iOS app. Other versions
+are untested; `pa doctor` reports what your server lacks.
 
 ## CLI commands
 
@@ -53,7 +52,7 @@ launched thread does not wake the thread that launched it.
 
 Workflows are a Labs feature: turn them on in T3 under **Settings → Labs →
 Workflows**. Workflow files go in the `workflows/` folder of the T3 home
-(`~/.t3/workflows/` by default). v0.1 ships two:
+(`~/.t3/workflows/` by default). The add-on ships two:
 
 - `pa-ask.ts` asks one question through the Inbox. Read `run.result` from
   `t3 workflow show <run> --json` for that question. The workflow store at

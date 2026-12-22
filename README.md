@@ -56,7 +56,7 @@ A strong model reads every message, answers small requests in a few lines, and
 hands anything larger to background agents. It tells you in one line what it
 started; when a background agent finishes, its completion wakes the thread and
 you get the result, not the process. Details come as a report sized for a phone
-screen. *In v0.1.*
+screen. *Available.*
 
 **Memory you can read, correct and version.** Every session in the workspace
 loads `MEMORY.md`, including workers. Topic notes in `knowledge/` are read as
@@ -71,7 +71,7 @@ agents on branches and worktrees of your repositories on the Mac, so work
 continues while your laptop is closed. Errands such as mail or calendar work
 go to background agents that read what the memory already knows about your
 accounts. Recurring work runs as T3 scheduled tasks bound to the conversation.
-*In v0.1. Coming: ready-made chores such as price monitors that count what they
+*Available. Coming: ready-made chores such as price monitors that count what they
 verified and what was blocked, and never report a partial check as "nothing
 found".*
 
@@ -88,6 +88,7 @@ record a defect in a private tool. The experimental [`pa improve` commands](docs
 prepare an isolated Git worktree, compare a reviewed script with the active
 version on the same offline cases and let you undo a switch. Try the synthetic
 research citation example first. Scripts run with your local permissions.
+*New in v0.2, experimental.*
 
 **Daily brief, health checks and decision cards.** Each morning a brief lists
 what ran, what failed, what is waiting for you and the state of the system. A
@@ -95,7 +96,7 @@ health sweep runs every five minutes without a model and reports missed
 schedules, stalled runs and overdue decisions. When a workflow needs your
 decision, it arrives as a card. The relay checks deadlines and filters
 duplicate replies. It relies on the model to report your choice. See the
-[trust model](docs/trust-model.md). *In v0.1, as opt-in modules.*
+[trust model](docs/trust-model.md). *Available as opt-in modules.*
 
 ## Quick start
 
@@ -176,11 +177,15 @@ too: open an issue.
 
 ## Roadmap
 
-**v0.1 (this release):** the Inbox (one pinned thread, a rules template,
-Markdown memory committed after each turn, Claude Code hooks), `pa init`,
-exactly-once checkpoint relay, confirmation cards, the health sweep, the daily
-brief, `pa doctor`, routes, the project cache, and the `pa-ask` and
-`relay-toy` workflows.
+**v0.2 alpha (this version):** open tasks kept out of the context that background
+agents load, `pa-ask` results that say how a question closed, a relay that ties
+every reply to its question, and the experimental `pa improve`. The
+[changelog](CHANGELOG.md) lists the changes and how to upgrade.
+
+**v0.1:** the Inbox (one pinned thread, a rules template, Markdown memory
+committed after each turn, Claude Code hooks), `pa init`, the checkpoint relay,
+confirmation cards, the health sweep, the daily brief, `pa doctor`, routes, the
+project cache, and the `pa-ask` and `relay-toy` workflows.
 
 **Coming:**
 

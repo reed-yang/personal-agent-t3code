@@ -52,7 +52,7 @@ A skill is a short instruction file that teaches the agent one task, for
 example "turn a background agent's result into a phone-sized report" or
 "triage new mail into three groups". Put it in `skills/<name>/SKILL.md` in
 this repository; the folder does not exist yet. `pa init` does not install
-skills in v0.1, so the skill says how to install it.
+skills, so the skill says how to install it.
 
 A good skill says when it applies, what tools and permissions it needs, what
 it must never do, when to stop and ask, and how the agent checks that it
