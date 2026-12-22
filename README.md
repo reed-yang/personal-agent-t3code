@@ -177,7 +177,7 @@ too: open an issue.
 
 ## Roadmap
 
-**v0.2 alpha (this version):** open tasks kept out of the context that background
+**v0.2 (this version):** open tasks kept out of the context that background
 agents load, `pa-ask` results that say how a question closed, a relay that ties
 every reply to its question, and the experimental `pa improve`. The
 [changelog](CHANGELOG.md) lists the changes and how to upgrade.

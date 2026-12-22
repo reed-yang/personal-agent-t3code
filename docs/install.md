@@ -18,7 +18,7 @@ permissions beyond what T3 already has.
 - **git**, for the memory snapshots. `pa init` gives the Inbox workspace a
   local identity (`Personal Agent <pa@localhost>`) if it has none.
 
-Tested with T3 Code `0.1.16`. Check yours with
+Tested with T3 Code `0.1.16` and `0.1.17`. Check yours with
 `t3 --version`. If `t3` is not on your `PATH`, set `T3_BIN` to its full path.
 
 The default profile uses Claude Code (`claudeAgent`) for the conversation and

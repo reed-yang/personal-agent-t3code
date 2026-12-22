@@ -1,22 +1,25 @@
 # Changelog
 
-## 0.2.0a1 (2026-12-21)
+## 0.2.0 (2026-12-22)
 
-Alpha. Tested with T3 Code 0.1.16.
-
-The default install stays on 0.1.0 during the alpha. To try this version:
+Tested with T3 Code 0.1.16 and 0.1.17. To upgrade from 0.1.0:
 
 ```sh
-uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code@v0.2.0a1
+uv tool upgrade personal-agent-t3code
 pa init --update
 ```
+
+From 0.2.0a1, which was installed from a tag, run
+`uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code`
+instead of the first command.
 
 The new Inbox rules are required: the old ones call `pa relay answer` without
 naming the question, and that is now an error. If you copied `pa-ask.ts` into
 your T3 workflows folder, copy it again.
 
-To go back, install 0.1.0 with the same command and `@eb0045a`, then run
-`pa init --update` again. The 0.1 rules do not read `private/tasks.md`, so move its
+To go back to 0.1.0, run
+`uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code@eb0045a`,
+then `pa init --update` again. The 0.1 rules do not read `private/tasks.md`, so move its
 section back into `MEMORY.md`.
 
 ### Changed
@@ -46,6 +49,11 @@ section back into `MEMORY.md`.
 
 ### Fixed
 
+- Confirmation cards work again on current T3 versions. T3's apps no longer have
+  a Plan mode switch, so the add-on turns it on in the card thread. (Not in 0.2.0a1.)
+- `pa doctor` and `pa sweep` check the T3 server that the `t3` command uses. They
+  always read port 3773 and `~/.t3`, even with another port or data directory.
+  (Not in 0.2.0a1.)
 - An older report can no longer reopen a decision that a newer one replaced.
 - A cancelled, closed, overdue or unreadable run no longer holds up the queue of
   decisions.

@@ -7,7 +7,7 @@ Next says what "done" means.
 
 ## Shipped
 
-In v0.2 alpha: a private task list, `pa-ask` outcomes that name their source, and
+In v0.2: a private task list, `pa-ask` outcomes that name their source, and
 the first, experimental version of [private tool changes](improve.md). See the
 [changelog](../CHANGELOG.md). In v0.1:
 
