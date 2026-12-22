@@ -28,7 +28,7 @@ def _doctor(p):
     p.add_argument("host", nargs="?", default=LOCAL,
                    help="a host from $PA_CONFIG_DIR/hosts.json (default: local)")
     p.add_argument("--require", action="append", default=[], choices=sorted(FEATURES),
-                   help="report this optional T3 feature as a problem when it is off; repeatable")
+                   help="report this T3 feature as a problem when off or unknown; repeatable")
     p.add_argument("--json", action="store_true")
 
     def run_doctor(args):
@@ -41,10 +41,10 @@ def _doctor(p):
         if args.json:
             print(json.dumps(dataclasses.asdict(report), indent=1))
         else:
-            on = lambda b: "on" if b else "off"  # noqa: E731
+            state = {True: "on", False: "off", None: "unknown"}
             print(f"{report.host}: server {report.server_version} cli {report.t3_version} "
-                  f"workflows={on(report.workflows_enabled)} "
-                  f"linkedEnvironments={on(report.linked_environments_enabled)} "
+                  f"workflows={state[report.workflows_enabled]} "
+                  f"linkedEnvironments={state[report.linked_environments_enabled]} "
                   f"threadImport={report.thread_import} problems={report.problems or 'none'}")
         return 1 if report.problems else 0
     p.set_defaults(func=run_doctor)

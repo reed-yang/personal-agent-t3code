@@ -153,6 +153,11 @@ In `$PA_CONFIG_DIR`:
 | `expected-runs.json` | You, optional | Scheduled runs the sweep checks for a receipt, for example `[{"id": "daily-brief", "time": "08:00", "since": "2026-01-01T00:00:00Z"}]`; optional `graceMinutes` (30). `pa brief --due HH:MM` writes the `daily-brief` receipts |
 | `sweep.json` | You, optional | `{"stallMinutes": {"default": 120, "<workflow>": ...}}`: how long a workflow run may go without progress before the sweep reports it |
 
+`pa doctor [host]` reads `<t3Home>/userdata/settings.json` on that host. A missing
+file uses T3's defaults. An unreadable or invalid file makes features that depend
+on it `unknown` (`null` in JSON). The sweep and brief skip workflow reads only
+when `workflows_enabled` is `false`.
+
 In `$PA_STATE_DIR`: the relay ledger and report pages (`relay/`), the sweep's state
 (`sweep/`) and `heartbeat.json`, run receipts (`receipts/`), brief pages
 (`brief/`), `routes.log.jsonl`, `replies.log` and the LaunchAgent logs

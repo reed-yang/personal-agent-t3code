@@ -128,9 +128,13 @@ If a T3 update changes this interface, the card job reports an error and the
 next card waits; answering in the Inbox keeps working. A documented command to
 answer or dismiss a pending question would remove this dependency.
 
-`pa doctor` also reads a few named keys of T3's settings file (whether
-Workflows and linked environments are on, and provider instance names, never
-their configuration).
+`pa doctor` reads `workflowsEnabled`, `continueThreadsAfterServerUpdate` and
+provider instance names, never provider configuration. Before T3 0.1.16,
+`linkedEnvironmentsEnabled` controls links. From 0.1.16, only managed policy
+can disable them: `limits.linkedEnvironments: false` or, if that limit is absent,
+`settings.linkedEnvironmentsEnabled` locked to `false`. The server version takes
+precedence over the CLI version. If a required input cannot be read, `--require X`
+reports `X-unknown` rather than `X-disabled`.
 
 ## Gaps worked around
 
