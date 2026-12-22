@@ -19,9 +19,9 @@ reply_max_lines = 8
 
 [workspace]
 # A private git folder holding the agent's rules (AGENTS.md and CLAUDE.md),
-# its memory (MEMORY.md and knowledge/) and its Claude Code hooks. `pa init`
-# creates it and registers it as a T3 project. Memory files are never
-# overwritten.
+# its memory (MEMORY.md, knowledge/ and private/) and its Claude Code hooks.
+# `pa init` creates it and registers it as a T3 project. It keeps your memory
+# files, and moves an old "## Open tasks" section to private/tasks.md once.
 inbox = "~/personal-agent/inbox"
 # Folder of the confirmation card thread, used only with [modules] cards.
 # Empty: a "cards" folder next to the inbox folder.

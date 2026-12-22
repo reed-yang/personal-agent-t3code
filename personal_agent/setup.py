@@ -6,8 +6,8 @@ Every step is idempotent, and `--dry-run` prints the plan without changing anyth
    the owner can review it (`--yes` continues with the example's values).
 2. Create the Inbox workspace as a git repository with a local identity; render
    the rules (AGENTS.md and CLAUDE.md, from one template), .claude/settings.json
-   and the hooks; create MEMORY.md and knowledge/README.md only when absent
-   (memory is never overwritten); commit. Uncommitted edits to the rendered
+   and the hooks; create missing memory files and move the old Open tasks
+   section to private/tasks.md; commit. Uncommitted edits to the rendered
    files are committed first, so nothing is lost when they are replaced.
 3. Register the workspace as a T3 project (`t3 project add`; an existing
    project is accepted).
@@ -18,7 +18,7 @@ Every step is idempotent, and `--dry-run` prints the plan without changing anyth
    (cards.json) and its LaunchAgent. [modules] sweep: the sweep LaunchAgent.
    A module switched off has its LaunchAgent unloaded and removed.
 
-`--update` re-renders the rules, settings and hooks only.
+`--update` re-renders the rules, settings and hooks and migrates open tasks.
 
 Templates use `{{key.path}}` substitution and `<!-- if key.path -->` /
 `<!-- if not key.path -->` ... `<!-- end -->` blocks, which may nest.
@@ -31,6 +31,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
@@ -46,7 +47,7 @@ LAUNCHD_TEMPLATE_DIRS = (PACKAGE / "host" / "macos", PACKAGE.parent / "host" / "
 LAUNCHCTL = "/bin/launchctl"
 IS_MACOS = sys.platform == "darwin"
 GIT_NAME, GIT_EMAIL = "Personal Agent", "pa@localhost"
-HOOKS = ("memory-snapshot.sh", "post-compact.sh", "reply-guard.py")
+HOOKS = ("memory-snapshot.sh", "post-compact.sh", "pa_role.py", "reply-guard.py", "memory-cap.py")
 REPLY_GUARD = ".claude/hooks/reply-guard.py"
 JOBS = ("sweep", "cards")
 CARDS_HELLO = "Say in one line what this thread is for."
@@ -171,7 +172,7 @@ def _subst_json(node, ctx: dict):
 
 def _is_ours(hook) -> bool:
     cmd = hook.get("command", "") if isinstance(hook, dict) else ""
-    return any(f".claude/hooks/{name}" in cmd for name in HOOKS)
+    return any(f'"$CLAUDE_PROJECT_DIR/.claude/hooks/{name}"' in cmd for name in HOOKS)
 
 
 def _strip_ours(entries) -> list:
@@ -265,7 +266,70 @@ def _commit(ws: Path, paths: list[str], message: str) -> bool:
     return True
 
 
-def sync_workspace(ws: Path, managed: dict, create_only: dict, out: Out, message: str) -> None:
+def _init_tasks(ws: Path, out: Out, create_only: dict) -> list[str]:
+    """Create the list once. Handle legacy MEMORY.md here, not in the create-only pass."""
+    memory, tasks = ws / "MEMORY.md", ws / "private/tasks.md"
+    original = memory.read_bytes() if memory.exists() else b""
+    headings = list(re.finditer(rb"^[ \t]*#+[ \t]*Open[ \t]+tasks\b.*", original, re.M | re.I))
+    if headings:
+        create_only.pop("MEMORY.md", None)
+    if tasks.exists() or tasks.is_symlink():
+        if headings:
+            out.step("skip", "both Open tasks in MEMORY.md and private/tasks.md exist; kept both")
+        return []
+
+    content = _template("tasks.md").encode()
+    if headings:
+        heading = headings[0]
+        start = heading.start()
+        following = re.compile(rb"^ {0,3}#{1,2}(?:[ \t]|\r?$)", re.M).search(original, heading.end())
+        end = following.start() if following else len(original)
+        before, content = original[:start], original[start:end]
+        fences = re.findall(rb"^ {0,3}(`{3,}|~{3,})", before, re.M)
+        # Code, comments and underlined headings make the end of the section uncertain.
+        if (len(headings) != 1 or heading.group().rstrip() != b"## Open tasks" or memory.is_symlink()
+                or len(fences) % 2 or len(set(fences)) > 1 or before.count(b"<!--") != before.count(b"-->")
+                or re.search(rb"^ {0,3}(?:```|~~~|(?:-{2,}|={2,})[ \t]*\r?$)|<!--|-->", content, re.M)):
+            out.step("skip", "ambiguous Open tasks section in MEMORY.md; left memory unchanged")
+            return []
+    if out.dry:
+        out.step(*(("move", "## Open tasks from MEMORY.md to private/tasks.md") if headings
+                   else ("create", str(tasks))))
+        return []
+
+    if headings:
+        _commit(ws, ["MEMORY.md"], "Keep memory before moving open tasks")
+    tasks.parent.mkdir(exist_ok=True)
+    try:
+        with tasks.open("xb") as f:
+            f.write(content)
+    except FileExistsError:
+        out.step("skip", "private/tasks.md appeared during setup; kept both files")
+        return []
+    # An ignored or linked folder has no history. Find out before touching MEMORY.md.
+    if _git(ws, "add", "--", "private/tasks.md", check=False).returncode:
+        tasks.unlink()
+        out.step("skip", "git cannot track private/tasks.md; left memory unchanged")
+        return []
+    if not headings:
+        out.step("create", str(tasks))
+        return ["private/tasks.md"]
+
+    # Prepare the replacement before the final read: the Inbox may still be editing memory.
+    with tempfile.TemporaryDirectory(dir=ws) as tmp:
+        replacement = Path(tmp) / "MEMORY.md"
+        replacement.write_bytes(original[:start] + original[end:])
+        replacement.chmod(memory.stat().st_mode & 0o777)
+        if memory.read_bytes() != original or tasks.read_bytes() != content:
+            out.step("skip", "MEMORY.md changed during setup; kept both files")
+            return ["private/tasks.md"]
+        replacement.replace(memory)
+    out.step("move", "## Open tasks from MEMORY.md to private/tasks.md")
+    return ["MEMORY.md", "private/tasks.md"]
+
+
+def sync_workspace(ws: Path, managed: dict, create_only: dict, out: Out, message: str,
+                   *, migrate_tasks: bool = False) -> None:
     """Make `ws` a git repository holding `managed` files (rewritten when they differ) and
     `create_only` files (written only when absent), then commit them.
 
@@ -297,6 +361,12 @@ def sync_workspace(ws: Path, managed: dict, create_only: dict, out: Out, message
         out.step("commit", "local versions of the generated files before replacing them")
         if not out.dry:
             _commit(ws, names, "Keep local edits before pa init re-renders them")
+
+    if migrate_tasks:
+        try:
+            names.extend(_init_tasks(ws, out, create_only))
+        except OSError as e:
+            raise SetupError(f"cannot set up open tasks: {e}") from None
 
     for rel, (text, mode) in (managed | create_only).items():
         path = ws / rel
@@ -550,7 +620,7 @@ def _init(p):
                    help="profile to use (default: $PA_CONFIG_DIR/profile.toml)")
     p.add_argument("--dry-run", action="store_true", help="print the plan without changing anything")
     p.add_argument("--update", action="store_true",
-                   help="only re-render the rules, settings and hooks")
+                   help="refresh rules, settings and hooks and migrate open tasks without contacting T3")
     p.add_argument("--no-thread", action="store_true", help="do not start the Inbox or card thread")
     p.add_argument("--yes", action="store_true",
                    help="continue with a newly created profile instead of stopping for review")
@@ -594,7 +664,8 @@ def _run(args, out: Out) -> int:
 
     message = "pa init --update: rules, settings and hooks" if args.update else \
         "pa init: rules, settings and hooks"
-    sync_workspace(ws, inbox_files(ws, ctx), {} if args.update else memory_files(), out, message)
+    sync_workspace(ws, inbox_files(ws, ctx), {} if args.update else memory_files(), out, message,
+                   migrate_tasks=True)
     if prof["modules"]["cards"] and (not args.update or cards_ws.exists()):
         rules = cards_rules(ctx)
         sync_workspace(cards_ws, {"AGENTS.md": (rules, None), "CLAUDE.md": (rules, None)}, {}, out,

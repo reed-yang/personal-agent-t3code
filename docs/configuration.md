@@ -13,9 +13,10 @@ After changing it:
   hooks again;
 - `pa init` also applies module and service changes.
 
-Memory files (`MEMORY.md`, `knowledge/`) are never overwritten. A generated
-file you edited by hand is replaced on the next update; its previous text stays
-in the workspace's git history.
+Neither command resets memory. Both [move the old Open tasks section](context-and-memory.md#upgrading-from-v01)
+from `MEMORY.md` to `private/tasks.md` if the latter is missing. They leave
+existing task lists and `knowledge/` notes intact. An update replaces hand edits
+to generated files but keeps the previous text in the workspace's git history.
 
 ## Example
 

@@ -11,10 +11,18 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {"type": "command", "command": "python3 -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory-cap.py\"", "timeout": 10}
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
-          {"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/reply-guard.py\"", "timeout": 10},
+          {"type": "command", "command": "python3 -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/reply-guard.py\"", "timeout": 10},
           {"type": "command", "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory-snapshot.sh\"", "timeout": 20}
         ]
       }

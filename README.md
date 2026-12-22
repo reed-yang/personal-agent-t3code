@@ -58,12 +58,13 @@ started; when a background agent finishes, its completion wakes the thread and
 you get the result, not the process. Details come as a report sized for a phone
 screen. *In v0.1.*
 
-**Memory you can read, correct and version.** What the agent knows about you is
-`MEMORY.md` plus topic notes in `knowledge/`, loaded on every turn and committed
-to git after every turn. Ask what it remembers and where each item came from,
-correct it, or tell it to forget something. Only your own words set
-preferences; what a background agent reports is kept as dated evidence about
-what works on your machine. *In v0.1.*
+**Memory you can read, correct and version.** Every session in the workspace
+loads `MEMORY.md`, including workers. Topic notes in `knowledge/` are read as
+needed. The front model keeps open tasks in `private/tasks.md`, outside that
+shared context. This is a [prompt rule, not an access restriction](docs/trust-model.md#memory-and-forgetting).
+Claude Code commits memory changes to git after each turn. Ask what the agent
+remembers, correct it or tell it to forget something. Only your own words set
+preferences; a worker's report is dated evidence about what works on your machine.
 
 **Background agents for coding and chores.** Code changes go to T3 coding
 agents on branches and worktrees of your repositories on the Mac, so work
@@ -128,7 +129,7 @@ optional modules (confirmation cards, health sweep, daily brief).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
-  <img src="assets/architecture-light.svg" alt="Architecture diagram. Your phone's T3 mobile app reaches the T3 server on an always-on Mac by pairing or T3 Connect. A message goes through the T3 server to the Inbox thread, whose front model and rules answer it or dispatch background agents with delegate_task; an agent's completion wakes the thread and the result comes back in the same thread. The Inbox reads its workspace in git (MEMORY.md, knowledge/) every turn and commits it after every turn. pa jobs (health sweep, daily brief, card relay, no model) send findings, the brief and card taps to the Inbox, and T3 workflows send checkpoints that need you. Background agents can run on an optional linked Linux or GPU host through an environment link." width="100%">
+  <img src="assets/architecture-light.svg" alt="Architecture diagram. Your phone's T3 mobile app reaches the T3 server on an always-on Mac by pairing or T3 Connect. A message goes through the T3 server to the Inbox thread, whose front model and rules answer it or dispatch background agents with delegate_task; an agent's completion wakes the thread and the result comes back in the same thread. The Inbox loads MEMORY.md every turn, reads topic notes and open tasks as needed and commits changes to git. pa jobs (health sweep, daily brief, card relay, no model) send findings, the brief and card taps to the Inbox, and T3 workflows send checkpoints that need you. Background agents can run on an optional linked Linux or GPU host through an environment link." width="100%">
 </picture>
 
 - **The Inbox thread** is a normal T3 thread in a private workspace on the Mac.
@@ -140,8 +141,9 @@ optional modules (confirmation cards, health sweep, daily brief).
 - **The `pa` command** does the deterministic parts without a model: it relays
   workflow decisions exactly once, shows them as confirmation cards, runs the
   health sweep, builds the daily brief and checks the host.
-- **Memory** is Markdown in the Inbox workspace. Claude Code hooks commit it
-  after each turn and restate the reply contract after a context compaction.
+- **Memory** is Markdown in the Inbox workspace. Claude Code hooks commit
+  changes, warn about oversized files and show open tasks to the front model
+  after compaction.
 
 The full picture, including every message type, is in
 [docs/architecture.md](docs/architecture.md). How the never-ending conversation

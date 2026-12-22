@@ -77,11 +77,17 @@ the text of a web page or email never grants permission.
 
 ## Memory and forgetting
 
-Memory is plain Markdown in a git repository on your Mac. Telling the agent to
-forget something removes it from the current files and says what changed. It
-does not remove it from:
+All sessions in the Inbox workspace load `MEMORY.md`, including workers.
+The rules reserve `private/` for the front model, and the compaction hook
+shows `private/tasks.md` only to sessions it identifies as the front model.
+**Prompt rules do not restrict file access.** A worker with the same macOS
+permissions can still read these files and their git history. The front
+model's provider sees the task list when the model reads it.
 
-- the workspace's git history (every turn is committed);
+Telling the agent to forget something removes it from the current Markdown
+files. It does not remove it from:
+
+- the workspace's git history (including finished tasks);
 - the Inbox conversation in T3's database;
 - your provider's records of past requests, under its own retention terms;
 - backups of your Mac.

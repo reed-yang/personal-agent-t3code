@@ -11,9 +11,9 @@ permissions beyond what T3 already has.
 - **The T3 mobile app** on your phone. Tested on iOS.
 - **A provider login on the Mac:** Claude Code or Codex, signed in and shown as
   ready in T3. Claude Code is recommended for the front model, because the
-  memory snapshot and post-compaction hooks are Claude Code hooks. With Codex
-  as the front model, the rules and memory work, but nothing commits memory
-  after each turn.
+  memory hooks run only in Claude Code. With Codex as the front model, the
+  rules and files work without automatic snapshots, size warnings or a list
+  of open tasks after compaction.
 - **[uv](https://docs.astral.sh/uv/)** to install the `pa` command.
 - **git**, for the memory snapshots. `pa init` gives the Inbox workspace a
   local identity (`Personal Agent <pa@localhost>`) if it has none.
@@ -84,8 +84,8 @@ With a profile in place, `pa init`:
 
 1. creates the Inbox workspace (`[workspace] inbox`, default
    `~/personal-agent/inbox`) as a git repository with the rules (`AGENTS.md`
-   and `CLAUDE.md`), the Claude Code settings and hooks, a `MEMORY.md` with
-   empty sections and `knowledge/README.md`, and commits them;
+   and `CLAUDE.md`), the Claude Code settings and hooks, a shared `MEMORY.md`,
+   `knowledge/README.md` and the front model's `private/tasks.md`, and commits them;
 2. registers the workspace as a T3 project with `t3 project add`;
 3. starts the thread "PA Inbox" with `t3 thread start` on the front model,
    with a one-time `PA-SETUP v1` welcome as its first message, and records the
@@ -96,9 +96,10 @@ With a profile in place, `pa init`:
 
 The defaults are Claude Code for the front model and Codex for background
 agents. To change anything, edit `profile.toml` and run `pa init --update`
-(rules, settings and hooks) or `pa init` (also modules and services). Memory
-files are never overwritten. `pa init --dry-run` prints the plan without
-changing anything. See [configuration.md](configuration.md) for every setting,
+(rules, settings and hooks) or `pa init` (also modules and services). Both
+commands [move v0.1 open tasks](context-and-memory.md#upgrading-from-v01)
+without replacing an existing `private/tasks.md`. Add `--dry-run` to preview
+the changes. See [configuration.md](configuration.md) for every setting,
 and `pa init --help` for its options.
 
 ## 5. Pin the thread and say hello

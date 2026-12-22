@@ -1,10 +1,13 @@
 #!/bin/sh
-# Stop hook (installed by `pa init`): commit the agent's memory (MEMORY.md and
-# knowledge/) to this workspace's git after every turn that changed it, so a
-# wrong or lost edit can be found and undone. Silent; never fails the turn.
+# Stop hook: commit only memory changes. Never fail the turn.
+[ -n "$CLAUDE_PROJECT_DIR" ] || exit 0
 cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || exit 0
 [ -d .git ] || exit 0
-git add -- MEMORY.md knowledge >/dev/null 2>&1 || exit 0
-git diff --cached --quiet -- MEMORY.md knowledge 2>/dev/null && exit 0
-git commit -q -m "memory: snapshot" -- MEMORY.md knowledge >/dev/null 2>&1
+set --
+for path in MEMORY.md knowledge private; do
+    git add -- "$path" >/dev/null 2>&1 || continue
+    git diff --cached --quiet -- "$path" 2>/dev/null || set -- "$@" "$path"
+done
+[ "$#" -gt 0 ] || exit 0
+git commit -q -m "memory: snapshot" -- "$@" >/dev/null 2>&1
 exit 0
