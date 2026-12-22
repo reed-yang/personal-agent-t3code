@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from personal_agent.relay import parse_time
-from personal_agent.t3cli import run_json, t3_bin
+from personal_agent.t3cli import run_json, run_text, t3_bin
 from tests.iso.test_relay_iso import ISO, ended, pa, show, until
 
 BASE = os.environ.get("PA_ISO_BASE_DIR")
@@ -45,9 +45,9 @@ def question_open(run):
                for q in run_json(["workflow", "questions", "--json"], base_dir=BASE))
 
 
-def withdraw(run):
+def withdraw(run, *extra):
     until(lambda: question_open(run))
-    run_json(["workflow", "withdraw", "--run", run, "--wait", "ask", "--json"], base_dir=BASE)
+    run_json(["workflow", "withdraw", "--run", run, "--wait", "ask", *extra, "--json"], base_dir=BASE)
 
 
 def present(state, run):
@@ -77,7 +77,7 @@ def test_answer_is_recorded_once(tmp_path):
 
 def test_withdrawal_never_uses_the_default():
     run, topic = start("withdraw")
-    withdraw(run)
+    withdraw(run, "--reason", "r" * 9000)  # T3 shortens long step results in `show`.
     result = ended(run)["run"]["result"]
     assert result["source"] == "withdrawn" and result["choice"] is None
     assert [r["value"] for r in record(topic)] == [result]
@@ -95,6 +95,9 @@ def test_withdrawal_read_after_deadline(tmp_path):
     deadline = parse_time(steps["deadline"]["result"])
     assert parse_time(steps["ask"]["endedAt"]) < deadline
     until(lambda: time.time() > deadline.timestamp())
+    # An earlier attempt by v0.1 could have stored the default for this withdrawal.
+    old = {"topic": topic, "choice": "current", "source": "default", "runId": run, "at": deadline.isoformat()}
+    run_text(["workflow", "store", "set", f"pa/ask/{topic}", json.dumps(old)], base_dir=BASE)
     cli.symlink_to(t3_bin())
     subprocess.run(["zsh", "-f", str(ISO), "restart"], check=True, timeout=120)
     run_json(["workflow", "resume", run, "--json"], base_dir=BASE)

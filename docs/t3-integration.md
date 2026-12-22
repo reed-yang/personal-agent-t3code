@@ -57,7 +57,7 @@ Workflows**. Workflow files go in the `workflows/` folder of the T3 home
 
 - `pa-ask.ts` asks one question through the Inbox. Read `run.result` from
   `t3 workflow show <run> --json` for that question. The workflow store at
-  `pa/ask/<topic>` holds only the latest outcome for the topic.
+  `pa/ask/<topic>` holds only the outcome recorded last for the topic.
 - `relay-toy.ts` runs one checkpoint end to end (Continue, Revise or Stop) and
   acts on the answer once. Use it to test the relay and cards after setup.
 

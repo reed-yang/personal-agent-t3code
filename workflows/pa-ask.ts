@@ -138,13 +138,14 @@ export default workflow(
         let outcome;
         if (Option.isNone(answer)) {
           // A withdrawal and a timeout both return None, even on replay after the deadline.
+          // `detail` tells them apart. `show` shortens a long `result`, so do not read that.
           const stdout = yield* runT3(payload, ["workflow", "show", run.id, "--json"]);
           const show = yield* Effect.try({ try: () => JSON.parse(stdout), catch: failure });
           const steps = show?.run?.runId === run.id && Array.isArray(show.steps) ? show.steps : [];
           const closed = steps.find((s) => s?.kind === "ask" && s.name === WAIT && s.status === "completed");
-          if (closed?.result?.withdrawn) {
+          if (closed?.detail?.startsWith("withdrawn by ")) {
             outcome = { choice: null, source: "withdrawn" };
-          } else if (closed?.detail === "timed out" && closed.result === null) {
+          } else if (closed?.detail === "timed out") {
             outcome = { choice: payload.defaultChoice ?? null, source: "default" };
           } else {
             return yield* Effect.fail(new Error(`Cannot confirm how ${run.id}/${WAIT} closed`));
@@ -156,17 +157,9 @@ export default workflow(
             ? { choice, source: "answer", ...(reason ? { reason } : {}) }
             : { choice: payload.defaultChoice ?? null, source: "late" };
         }
-        const entry = store.entry(`pa/ask/${payload.topic}`, Answer);
-        const fresh = {
-          topic: payload.topic,
-          ...outcome,
-          runId: run.id,
-          at: new Date().toISOString(),
-        };
-        const kept = yield* entry.update((current) =>
-          Option.isSome(current) && current.value.runId === run.id ? current.value : fresh,
-        );
-        return Option.getOrElse(kept, () => fresh);
+        const result = { topic: payload.topic, ...outcome, runId: run.id, at: new Date().toISOString() };
+        yield* store.entry(`pa/ask/${payload.topic}`, Answer).set(result);
+        return result;
       }),
     );
   }),
