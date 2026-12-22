@@ -1,16 +1,23 @@
 # Changelog
 
-## 0.2.0a1 (unreleased)
+## 0.2.0a1 (2026-12-21)
 
 Alpha. Tested with T3 Code 0.1.16.
 
-To upgrade, run `uv tool upgrade personal-agent-t3code`, then `pa init --update`.
+The default install stays on 0.1.0 during the alpha. To try this version:
+
+```sh
+uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code@v0.2.0a1
+pa init --update
+```
+
 The new Inbox rules are required: the old ones call `pa relay answer` without
 naming the question, and that is now an error. If you copied `pa-ask.ts` into
 your T3 workflows folder, copy it again.
 
-To go back, install 0.1.0 again and run its `pa init --update`. The 0.1 rules do
-not read `private/tasks.md`, so move its section back into `MEMORY.md`.
+To go back, install 0.1.0 with the same command and `@eb0045a`, then run
+`pa init --update` again. The 0.1 rules do not read `private/tasks.md`, so move its
+section back into `MEMORY.md`.
 
 ### Changed
 
