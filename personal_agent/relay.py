@@ -28,12 +28,20 @@ ENDED_RUNS = {"completed", "stopped", "skipped", "cancelled", "failed"}
 REQUIRED = ("runId", "wait", "reportVersion", "title", "body", "choices", "deadline")
 CONFIRM_ATTEMPTS = 6
 CONFIRM_DELAY = 0.5
+# T3 shortens long step results in `workflow show`, which would hide the choice.
+REASON_MAX = 2000
 HEADER = "Decision needed"
 NO_REPLY = "nothing happens after the deadline"
 
 
-def parse_time(value: str) -> dt.datetime:
+def _parse(value: str) -> dt.datetime:
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def parse_time(value: str) -> dt.datetime:
+    """Records accepted by v0.1 may lack a time zone. Those are local times."""
+    t = _parse(value)
+    return t if t.tzinfo else t.astimezone()
 
 
 def iso(t: dt.datetime) -> str:
@@ -88,9 +96,10 @@ def _validate(rec: dict) -> None:
         raise ValueError(f"checkpoint record lacks {', '.join(missing)}")
     if type(rec["reportVersion"]) is not int or rec["reportVersion"] < 1:
         raise ValueError("reportVersion must be a positive integer")
-    if not rec["choices"] or not all(isinstance(c, dict) and c.get("value") for c in rec["choices"]):
+    if not rec["choices"] or not all(isinstance(c, dict) and c.get("value") and isinstance(c["value"], str)
+                                     for c in rec["choices"]):
         raise ValueError("choices must be a non-empty list of {value, description}")
-    if not isinstance(rec["deadline"], str) or parse_time(rec["deadline"]).tzinfo is None:
+    if not isinstance(rec["deadline"], str) or _parse(rec["deadline"]).tzinfo is None:
         raise ValueError("deadline must include a time zone")
 
 
@@ -156,36 +165,40 @@ def present(ledger: Ledger, rec: dict, *, now: dt.datetime) -> dict:
             return {"status": "duplicate", **identity, "state": existing["state"]}
         if db.execute("SELECT 1 FROM checkpoints WHERE run_id=? AND wait=? AND version>?", key).fetchone():
             return {"status": "stale", **identity}
-        db.execute("UPDATE checkpoints SET state='superseded', updated_at=? WHERE run_id=? AND wait=?"
-                   " AND version<? AND state IN ('presented','queued')", (iso(now), *key))
-        busy = db.execute("SELECT * FROM checkpoints WHERE state IN ('presented','answering')").fetchone()
-        state = "queued" if busy else "presented"
-        # Keep expired versions in the ledger so older deliveries stay superseded.
-        if now > parse_time(rec["deadline"]):
-            state = "expired"
+        older = "run_id=? AND wait=? AND version<? AND state IN ('presented','queued')"
+        # A newer report takes the place of the one on screen. Any other question joins the queue.
+        state = "presented" if any(r["state"] == "presented" for r in ledger.rows(older, key)) else "queued"
+        db.execute(f"UPDATE checkpoints SET state='superseded', updated_at=? WHERE {older}", (iso(now), *key))
         db.execute("INSERT INTO checkpoints VALUES (?,?,?,?,?,?,?,NULL)",
                    (*key, state, json.dumps(rec, ensure_ascii=False), iso(now), iso(now)))
+        promoted = _advance(ledger, now)
+        state = ledger.checkpoint(key)["state"]
+        if state == "presented":
+            return _presented(ledger, rec)
+        out = {"status": state, **identity, "next": _presented(ledger, promoted) if promoted else None}
         if state == "queued":
-            return {"status": "queued", **identity, "open": _summary(busy)}
-        if state == "expired":
-            nxt = _advance(ledger, now)
-    if state == "expired":
-        return {"status": state, **identity, "next": _presented(ledger, nxt) if nxt else None}
-    return _presented(ledger, rec)
+            out["open"] = _summary(ledger.rows("state IN ('presented','answering')")[0])
+        return out
 
 
 def _advance(ledger: Ledger, now: dt.datetime) -> dict | None:
-    """Promote at most one unexpired question in the caller's transaction."""
-    if ledger.db.execute("SELECT 1 FROM checkpoints WHERE state IN ('presented','answering')").fetchone():
-        return None
-    for row in ledger.rows("state='queued'"):
-        rec = json.loads(row["record"])
-        expired = now > parse_time(rec["deadline"])
+    """Expire overdue questions, then promote the oldest queued one if none is open.
+
+    Runs in the caller's transaction. Expired versions stay in the ledger so that
+    older deliveries stay superseded.
+    """
+    def move(row, state):
         ledger.db.execute("UPDATE checkpoints SET state=?, updated_at=? WHERE run_id=? AND wait=? AND version=?",
-                          ("expired" if expired else "presented", iso(now), row["run_id"], row["wait"], row["version"]))
-        if not expired:
-            return rec
-    return None
+                          (state, iso(now), row["run_id"], row["wait"], row["version"]))
+
+    for row in ledger.rows("state IN ('presented','queued')"):
+        if now > parse_time(json.loads(row["record"])["deadline"]):
+            move(row, "expired")
+    queued = ledger.rows("state='queued'")
+    if not queued or ledger.rows("state IN ('presented','answering')"):
+        return None
+    move(queued[0], "presented")
+    return json.loads(queued[0]["record"])
 
 
 def _settle(ledger: Ledger, row: sqlite3.Row, outcome: tuple, now: dt.datetime) -> dict:
@@ -201,9 +214,11 @@ def _settle(ledger: Ledger, row: sqlite3.Row, outcome: tuple, now: dt.datetime) 
         db.execute("UPDATE checkpoints SET state=?, updated_at=?, answer=?"
                    " WHERE run_id=? AND wait=? AND version=?",
                    (state, iso(now), json.dumps({"choice": observed}) if observed else None, *key))
-        nxt = _advance(ledger, now)
+        promoted = _advance(ledger, now)
+        # Render before the commit: a question that cannot be shown must stay queued.
+        shown = _presented(ledger, promoted) if promoted else None
     return {**current, "status": state, "state": state, "choice": observed, "updatedAt": iso(now),
-            "next": _presented(ledger, nxt) if nxt else None}
+            "next": shown}
 
 
 def closed_outcome(show: dict, wait: str):
@@ -211,98 +226,83 @@ def closed_outcome(show: dict, wait: str):
     step = next((s for s in show.get("steps", []) if s.get("name") == wait and s.get("kind") == "ask"), None)
     if step is None or step.get("status") != "completed":
         return ("closed", None) if (show.get("run") or {}).get("status") in ENDED_RUNS else None
-    result = step.get("result")
+    detail, result = step.get("detail") or "", step.get("result")
     if isinstance(result, dict) and "choice" in result:
         return "answered_elsewhere", result["choice"]
-    if isinstance(result, dict) and "withdrawn" in result:
+    if detail.startswith("withdrawn by ") or isinstance(result, dict) and "withdrawn" in result:
         return "withdrawn", None
-    if "timed out" in (step.get("detail") or ""):
+    if "timed out" in detail:
         return "expired", None
     return "closed", None
 
 
-def _target(ledger: Ledger, run_id, wait, version):
-    if run_id is not None:
-        where, args = "run_id=?", [run_id]
-    else:
-        where, args = "state IN ('presented','answering')", []
-    if wait is not None:
-        where += " AND wait=?"
-        args.append(wait)
-    if version is not None:
-        where += " AND version=?"
-        args.append(version)
-    rows = ledger.rows(where, args)
-    return rows[-1] if rows else None
-
-
-def answer(ledger: Ledger, cli, *, choice: str, reason: str, created_by: str, creation_source: str,
-           now: dt.datetime, run_id: str | None = None, wait: str | None = None,
-           version: int | None = None, sleep=time.sleep) -> dict:
+def answer(ledger: Ledger, cli, *, run_id: str, wait: str, version: int, choice: str, reason: str,
+           created_by: str, creation_source: str, now: dt.datetime, sleep=time.sleep) -> dict:
     if created_by != "user" or creation_source not in HUMAN_SOURCES | {CARD_SOURCE}:
         return {"status": "not_human", "createdBy": created_by, "creationSource": creation_source}
-    row = _target(ledger, run_id, wait, version)
+    key = run_id, wait, version
+    row = ledger.checkpoint(key)
     if row is None:
-        last = ledger.db.execute("SELECT * FROM checkpoints ORDER BY updated_at DESC, rowid DESC LIMIT 1"
-                                 ).fetchone()
-        return {"status": "no_open_checkpoint", "last": _summary(last) if last else None}
-    state = row["state"]
+        return {"status": "no_open_checkpoint"}
+    state, summary = row["state"], _summary(row)
     if state == "superseded":
-        return {"status": "stale", **_summary(row)}
-    if state in ("answering", "answered", "answered_elsewhere", "conflict"):
-        return {"status": "duplicate", **_summary(row)}
-    if state in ("expired", "withdrawn", "closed", "queued"):
-        return {"status": state, **_summary(row)}
+        return {"status": "stale", **summary}
+    if state in ("answered", "answered_elsewhere", "conflict"):
+        return {"status": "duplicate", **summary}
+    if state not in LIVE:
+        return {"status": state, **summary}
 
     rec = json.loads(row["record"])
     canonical = next((c["value"] for c in rec["choices"] if c["value"].lower() == choice.strip().lower()), None)
     if canonical is None:
         return {"status": "invalid_choice", "allowed": [c["value"] for c in rec["choices"]]}
-    run, wait_name, ver = row["run_id"], row["wait"], row["version"]
-    if now > parse_time(rec["deadline"]):
-        return _settle(ledger, row, ("expired", None), now)
+    # An interrupted answer can be repeated: it reuses its signal ID. It cannot be changed.
+    if state == "answering" and canonical != summary["choice"]:
+        return {"status": "duplicate", **summary}
 
     try:
-        open_q = next((q for q in cli.questions() if q.get("runId") == run and q.get("name") == wait_name), None)
-        if open_q is None:
-            outcome = closed_outcome(cli.show(run), wait_name)
-            if outcome is None:
-                return {"status": "not_open_yet", **_summary(row)}
-            return _settle(ledger, row, outcome, now)
+        open_q = next((q for q in cli.questions() if q.get("runId") == run_id and q.get("name") == wait), None)
+        outcome = None if open_q else closed_outcome(cli.show(run_id), wait)
     except T3CliError as e:
         return {"status": "error", "error": str(e)}
+    if outcome is None and now > parse_time(rec["deadline"]) and (open_q or state == "presented"):
+        outcome = "expired", None
+    if outcome:
+        return _settle(ledger, row, outcome, now)
+    if open_q is None:
+        return {"status": "not_open_yet", **summary}
 
     open_version = ((open_q.get("request") or {}).get("data") or {}).get("reportVersion")
-    if open_version is not None and open_version != ver:
-        return {"status": "stale", **_summary(row), "openVersion": open_version}
+    if open_version is not None and open_version != version:
+        return {"status": "stale", **summary, "openVersion": open_version}
 
-    value = {"choice": canonical, **({"reason": reason} if reason else {})}
+    value = {"choice": canonical, **({"reason": reason[:REASON_MAX]} if reason else {})}
     with ledger.tx() as db:
         claimed = db.execute("UPDATE checkpoints SET state='answering', updated_at=?, answer=?"
-                             " WHERE run_id=? AND wait=? AND version=? AND state='presented'",
-                             (iso(now), json.dumps(value), run, wait_name, ver)).rowcount
+                             " WHERE run_id=? AND wait=? AND version=? AND state=?",
+                             (iso(now), json.dumps(value), *key, state)).rowcount
     if not claimed:
-        return {"status": "duplicate", **_summary(row)}
+        return {"status": "duplicate", **summary}
     try:
-        cli.signal(value, run=run, wait=wait_name, signal_id=f"{run}:{wait_name}:v{ver}")
+        cli.signal(value, run=run_id, wait=wait, signal_id=f"{run_id}:{wait}:v{version}")
     except T3CliError as e:
         # The same signal ID makes a retry safe if the signal did land.
         with ledger.tx() as db:
             db.execute("UPDATE checkpoints SET state='presented' WHERE run_id=? AND wait=? AND version=?"
-                       " AND state='answering'", (run, wait_name, ver))
+                       " AND state='answering'", key)
         return {"status": "error", "error": str(e)}
 
     outcome = None
     for attempt in range(CONFIRM_ATTEMPTS):
         try:
-            outcome = closed_outcome(cli.show(run), wait_name)
+            outcome = closed_outcome(cli.show(run_id), wait)
         except T3CliError:
-            outcome = None
+            pass
         if outcome:
             break
         sleep(CONFIRM_DELAY)
     if outcome is None:
-        return {"status": "unconfirmed", **_summary(row)}
+        return {"status": "unconfirmed", **summary}
     return _settle(ledger, row, outcome, now)
 
 
@@ -312,15 +312,26 @@ def reconcile(ledger: Ledger, cli, *, now: dt.datetime) -> list[dict]:
     if not rows:
         return []
     open_keys = {(q.get("runId"), q.get("name")) for q in cli.questions()}
-    settled = []
+    settled, failed = [], None
     for row in rows:
         if (row["run_id"], row["wait"]) in open_keys:
             continue
-        outcome = closed_outcome(cli.show(row["run_id"]), row["wait"])
+        try:
+            outcome = closed_outcome(cli.show(row["run_id"]), row["wait"])
+        except T3CliError as e:
+            failed = e
+            continue
+        # A run that never opened its question must not hold up the queue after the deadline.
+        if (outcome is None and row["state"] != "answering"
+                and now > parse_time(json.loads(row["record"])["deadline"])):
+            outcome = "expired", None
         if outcome:
             item = _settle(ledger, row, outcome, now)
             if item.pop("status") != "duplicate":
                 settled.append(item)
+    # What did settle must still reach the Inbox. The next sweep reports a lasting failure.
+    if failed and not settled:
+        raise failed
     return settled
 
 

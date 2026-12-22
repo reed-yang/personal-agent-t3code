@@ -57,19 +57,19 @@ def present(state, run):
     return pa(state, "present", "--record-file", str(path))
 
 
-def answer(state, choice, *extra):
-    return pa(state, "answer", "--choice", choice, "--reason", "iso test",
-              "--created-by", "user", "--creation-source", "mobile", *extra)
+def answer(state, run, choice):
+    return pa(state, "answer", "--run", run, "--wait", "ask", "--version", "1", "--choice", choice,
+              "--reason", "iso test", "--created-by", "user", "--creation-source", "mobile")
 
 
 def test_answer_is_recorded_once(tmp_path):
     run, topic = start("answer")
     assert present(tmp_path, run)["status"] == "presented"
-    assert answer(tmp_path, "legacy")["status"] == "answered"
+    assert answer(tmp_path, run, "legacy")["status"] == "answered"
     done = ended(run)
     assert done["run"]["status"] == "completed"
     assert done["run"]["result"]["choice"] == "legacy" and done["run"]["result"]["source"] == "answer"
-    again = answer(tmp_path, "current", "--run", run, "--wait", "ask", "--version", "1")
+    again = answer(tmp_path, run, "current")
     assert again["status"] == "duplicate"
     rows = record(topic)
     assert [(r["value"]["choice"], r["value"]["source"]) for r in rows] == [("legacy", "answer")]
@@ -126,11 +126,11 @@ def test_delayed_delivery_uses_remaining_time(tmp_path):
 def test_same_topic_keeps_each_run_result(tmp_path):
     first, topic = start("first")
     present(tmp_path, first)
-    assert answer(tmp_path, "legacy")["status"] == "answered"
+    assert answer(tmp_path, first, "legacy")["status"] == "answered"
     original = ended(first)["run"]["result"]
     second, _ = start("second", topic=topic)
     present(tmp_path, second)
-    assert answer(tmp_path, "current")["status"] == "answered"
+    assert answer(tmp_path, second, "current")["status"] == "answered"
     latest = ended(second)["run"]["result"]
     assert (original["runId"], original["choice"]) == (first, "legacy")
     assert (latest["runId"], latest["choice"]) == (second, "current")
@@ -144,7 +144,7 @@ def test_silence_records_the_default(tmp_path):
     done = ended(run, timeout=120)
     assert done["run"]["status"] == "completed"
     assert done["run"]["result"]["source"] == "default" and done["run"]["result"]["choice"] == "current"
-    assert answer(tmp_path, "legacy")["status"] == "expired"
+    assert answer(tmp_path, run, "legacy")["status"] == "expired"
     assert [r["value"]["source"] for r in record(topic)] == ["default"]
 
 

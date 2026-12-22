@@ -50,6 +50,14 @@ def test_failed_command_is_never_an_empty_result(monkeypatch, tmp_path):
     assert e.value.returncode == 3 and "server down" in str(e.value)
 
 
+def test_errors_keep_both_streams_and_never_repeat_the_payload(monkeypatch, tmp_path):
+    monkeypatch.setenv("T3_BIN", str(fake_t3(tmp_path, "echo missing run; echo a warning >&2; exit 1")))
+    with pytest.raises(T3CliError) as e:
+        Client().signal({"choice": "A", "reason": "private words"}, run="r", wait="w", signal_id="i")
+    assert "missing run" in str(e.value) and "a warning" in str(e.value)
+    assert "private words" not in str(e.value)
+
+
 def test_unparsable_output(monkeypatch, tmp_path):
     monkeypatch.setenv("T3_BIN", str(fake_t3(tmp_path, "echo not-json")))
     with pytest.raises(T3CliError, match="unparsable output"):

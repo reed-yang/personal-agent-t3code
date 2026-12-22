@@ -82,6 +82,18 @@ def test_inferred_lessons_need_independent_evidence(pa):
     assert record(pa, "task-3", kind="lesson")["id"] != first["id"]
 
 
+def test_the_owners_correction_upgrades_a_lesson_from_the_same_task(pa):
+    first = record(pa, kind="lesson")
+    after = record(pa, kind="correction")
+    assert after["id"] == first["id"] and after["state"] == "proposed"
+    assert [(e["ref"], e["kind"]) for e in after["evidence"]] == [("task-1", "correction")]
+
+
+def test_errors_name_what_is_missing(pa, change):
+    assert pa("run", "nothing", "--input", "{}", ok=False)["error"] == "unknown tool or change: nothing"
+    assert pa("status", "nothing", ok=False)["error"] == "unknown tool or change: nothing"
+
+
 def test_failed_or_unreviewed_script_stays_inactive(pa, change):
     key, folder = change
     before = pa("run", "report", "--input", INPUT)
@@ -106,7 +118,7 @@ def test_rejects_moving_candidate_and_stale_base(pa, change):
     other_rev = edit(pa("prepare", other)["workspace"])
     pa("check", other, "--reviewed", other_rev)
     pa("activate", key, "--reviewed", changed)
-    pa("activate", other, "--reviewed", other_rev, ok=False)
+    assert "record it again" in pa("activate", other, "--reviewed", other_rev, ok=False)["error"]
     assert pa("run", "report", "--input", INPUT)["revision"] == changed
 
 

@@ -94,8 +94,11 @@ def _record(changes, args, active):
     matching = [c for c in changes.values() if c["name"] == args.name
                 and c["observed"] == args.observed and c["expected"] == args.expected]
     for c in matching:
-        if any(e["ref"] == args.ref for e in c["evidence"]):
-            return c
+        for e in c["evidence"]:
+            if e["ref"] == args.ref:
+                if c["state"] == "observing" and args.kind != "lesson":
+                    e["kind"], c["state"] = args.kind, "proposed"
+                return c
     if matching and matching[-1]["state"] in ("observing", "proposed", *EDITABLE):
         c = matching[-1]
     else:
@@ -139,7 +142,7 @@ def _reviewed(root, change, tool, reviewed):
         raise ValueError("prepare this change before review")
     base = change["base"]
     if tool["active"] != base:
-        raise ValueError("active version changed; dismiss this proposal and prepare a new one")
+        raise ValueError("active version changed; dismiss this change and record it again with a new reference")
     folder = root / "work" / change["id"]
     if _git(folder, "rev-parse", "HEAD").strip() != reviewed or _git(folder, "status", "--porcelain"):
         raise ValueError("review the clean candidate's full commit ID")
@@ -271,7 +274,9 @@ def _improve(p):
     def invoke(args):
         try:
             out = _dispatch(args)
-        except (ValueError, KeyError, OSError, subprocess.TimeoutExpired) as e:
+        except KeyError as e:
+            out = {"error": f"unknown tool or change: {e.args[0]}"}
+        except (ValueError, OSError, subprocess.TimeoutExpired) as e:
             out = {"error": str(e)}
         print(json.dumps({k: v for k, v in out.items() if k != "extra"}, ensure_ascii=False))
         return int("error" in out or (args.action == "check" and out["state"] != "verified"))

@@ -63,7 +63,8 @@ def ledger(tmp_path):
 
 
 def human(**kw):
-    return dict(created_by="user", creation_source="mobile", now=NOW, **kw)
+    return {"created_by": "user", "creation_source": "mobile", "now": NOW,
+            "run_id": RUN, "wait": "decide", "version": 1, **kw}
 
 
 def test_present_claims_once(ledger):
@@ -91,7 +92,7 @@ def test_new_version_supersedes(ledger):
     relay.present(ledger, record(), now=NOW)
     assert relay.present(ledger, record(version=2), now=NOW)["status"] == "presented"
     cli = FakeCli([question(version=2)], [show()])
-    out = relay.answer(ledger, cli, choice="Stop", reason="", run_id=RUN, wait="decide", version=1, **human())
+    out = relay.answer(ledger, cli, choice="Stop", reason="", **human())
     assert out["status"] == "stale" and cli.signals == []
 
 
@@ -101,13 +102,22 @@ def test_older_delivery_cannot_reopen_a_newer_checkpoint(ledger):
     assert [item["version"] for item in relay.status(ledger)["open"]] == [2]
 
 
-@pytest.mark.parametrize("target", [{"version": 1}, {"wait": "another"}, {"run_id": RUN, "version": 0}])
-def test_partial_target_never_answers_a_different_question(ledger, target):
+@pytest.mark.parametrize("target", [{"version": 1}, {"wait": "another"}, {"run_id": "another"}])
+def test_a_reply_reaches_only_the_question_it_names(ledger, target):
     relay.present(ledger, record(version=2), now=NOW)
     cli = FakeCli([question(version=2)], [show(status="completed", result={"choice": "Stop"})])
-    result = relay.answer(ledger, cli, choice="Stop", reason="", **human(**target))
+    result = relay.answer(ledger, cli, choice="Stop", reason="", **human(**{"version": 2, **target}))
     assert result["status"] == "no_open_checkpoint"
     assert not cli.signals
+
+
+def test_a_reply_to_a_settled_question_never_answers_the_next_one(ledger):
+    relay.present(ledger, record(), now=NOW)
+    relay.present(ledger, record("next"), now=NOW)
+    cli = FakeCli([question("next")], [show(status="completed", result={"choice": "Stop"})])
+    relay.reconcile(ledger, cli, now=NOW)
+    assert relay.answer(ledger, cli, choice="Continue", reason="", **human())["status"] == "duplicate"
+    assert not cli.signals and relay.status(ledger)["open"][0]["runId"] == "next"
 
 
 def test_expired_delivery_never_occupies_the_queue(ledger):
@@ -131,8 +141,8 @@ def test_answer_skips_expired_queued_question(ledger):
     relay.present(ledger, dict(record("old"), deadline="2026-12-03T10:01:00Z"), now=NOW)
     relay.present(ledger, record("next"), now=NOW)
     cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
-    result = relay.answer(ledger, cli, choice="Continue", reason="", created_by="user",
-                          creation_source="web", now=NOW + dt.timedelta(minutes=2))
+    result = relay.answer(ledger, cli, choice="Continue", reason="",
+                          **human(now=NOW + dt.timedelta(minutes=2)))
     assert result["next"]["runId"] == "next"
     assert [r["runId"] for r in relay.status(ledger)["open"]] == ["next"]
 
@@ -153,7 +163,7 @@ def test_answer_signals_once_and_confirms(ledger):
     out = relay.answer(ledger, cli, choice="Continue", reason="go", **human())
     assert out["status"] == "answered"
     assert cli.signals == [({"choice": "Continue", "reason": "go"}, RUN, "decide", f"{RUN}:decide:v1")]
-    again = relay.answer(ledger, cli, choice="Continue", reason="go", run_id=RUN, wait="decide", version=1, **human())
+    again = relay.answer(ledger, cli, choice="Continue", reason="go", **human())
     assert again["status"] == "duplicate" and len(cli.signals) == 1
 
 
@@ -161,8 +171,7 @@ def test_answer_after_deadline_is_refused(ledger):
     relay.present(ledger, record(), now=NOW)
     cli = FakeCli([question()], [show()])
     late = NOW + dt.timedelta(hours=2)
-    out = relay.answer(ledger, cli, choice="Continue", reason="", created_by="user",
-                       creation_source="mobile", now=late)
+    out = relay.answer(ledger, cli, choice="Continue", reason="", **human(now=late))
     assert out["status"] == "expired" and cli.signals == []
 
 
@@ -170,8 +179,8 @@ def test_answer_after_deadline_is_refused(ledger):
 def test_answer_from_non_human_source_is_refused(ledger, by, source):
     relay.present(ledger, record(), now=NOW)
     cli = FakeCli([question()], [show()])
-    out = relay.answer(ledger, cli, choice="Continue", reason="", created_by=by,
-                       creation_source=source, now=NOW)
+    out = relay.answer(ledger, cli, choice="Continue", reason="",
+                       **human(created_by=by, creation_source=source))
     assert out["status"] == "not_human" and cli.signals == []
 
 
@@ -185,6 +194,7 @@ def test_answered_in_needs_you(ledger):
 @pytest.mark.parametrize("detail,result,expected", [
     ("timed out", None, "expired"),
     ("withdrawn by t3 workflow withdraw", {"withdrawn": "no longer needed"}, "withdrawn"),
+    ("withdrawn by t3 thread cli: long", '{"withdrawn":{"reason":"long…', "withdrawn"),
 ])
 def test_timed_out_and_withdrawn(ledger, detail, result, expected):
     relay.present(ledger, record(), now=NOW)
@@ -240,15 +250,6 @@ def test_cli_failure_is_not_empty(ledger):
     assert relay.status(ledger)["open"][0]["state"] == "presented"
 
 
-def test_no_open_checkpoint_reports_the_last_one(ledger):
-    relay.present(ledger, record(), now=NOW)
-    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
-    relay.answer(ledger, cli, choice="Continue", reason="", **human())
-    out = relay.answer(ledger, cli, choice="Stop", reason="", **human())
-    assert out["status"] == "no_open_checkpoint" and out["last"]["state"] == "answered"
-    assert len(cli.signals) == 1
-
-
 def test_reconcile_settles_answers_given_elsewhere(ledger):
     relay.present(ledger, record(), now=NOW)
     relay.present(ledger, record(run="r2", title="Second"), now=NOW)
@@ -260,6 +261,101 @@ def test_reconcile_settles_answers_given_elsewhere(ledger):
     assert (nxt["status"], nxt["runId"]) == ("presented", "r2") and "Second" in nxt["question"]
 
 
+def test_an_overdue_question_gives_way_to_a_new_one(ledger):
+    relay.present(ledger, record(), now=NOW)
+    later = dict(record("next"), deadline="2026-12-03T15:00:00Z")
+    after = relay.present(ledger, later, now=NOW + dt.timedelta(hours=2))
+    assert after["status"] == "presented" and after["runId"] == "next"
+    assert relay.status(ledger)["recent"][0]["state"] == "expired"
+
+
+def test_a_new_question_waits_behind_the_one_that_replaces_an_overdue_one(ledger):
+    relay.present(ledger, record(), now=NOW)
+    for run in ("second", "third"):
+        out = relay.present(ledger, dict(record(run), deadline="2026-12-03T15:00:00Z"),
+                            now=NOW + dt.timedelta(hours=0 if run == "second" else 2))
+    assert out["status"] == "queued" and out["next"]["runId"] == out["open"]["runId"] == "second"
+
+
+def test_reconcile_expires_an_overdue_question_that_t3_never_opened(ledger):
+    for run in (RUN, "next"):
+        relay.present(ledger, dict(record(run), deadline=DEADLINE if run == RUN else "2026-12-03T15:00:00Z"),
+                      now=NOW)
+    paused = {"run": {"runId": RUN, "status": "paused"}, "steps": []}
+    cli = FakeCli([question("next")], [paused])
+    assert relay.reconcile(ledger, cli, now=NOW) == []
+    item, = relay.reconcile(ledger, cli, now=NOW + dt.timedelta(hours=2))
+    assert item["state"] == "expired" and item["next"]["runId"] == "next"
+
+
+def test_one_unreadable_run_does_not_hide_the_others(ledger):
+    for run in (RUN, "missing", "next"):
+        relay.present(ledger, record(run), now=NOW)
+
+    class Cli(FakeCli):
+        def show(self, run_id):
+            if run_id == "missing":
+                raise T3CliError(["workflow", "show"], 1, "not found")
+            return super().show(run_id)
+
+    cli = Cli([question("next")], [{"run": {"status": "cancelled"}, "steps": []}])
+    item, = relay.reconcile(ledger, cli, now=NOW)
+    assert item["runId"] == RUN and item["next"]["runId"] == "missing"
+    with pytest.raises(T3CliError, match="not found"):
+        relay.reconcile(ledger, cli, now=NOW)
+
+
+def test_an_interrupted_answer_can_be_repeated_but_not_changed(ledger):
+    relay.present(ledger, record(), now=NOW)
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+
+    def killed(*_, **__):
+        raise KeyboardInterrupt
+    cli.signal = killed
+    with pytest.raises(KeyboardInterrupt):
+        relay.answer(ledger, cli, choice="Continue", reason="", **human())
+    del cli.signal
+    assert relay.answer(ledger, cli, choice="Stop", reason="", **human())["status"] == "duplicate"
+    assert not cli.signals
+    assert relay.answer(ledger, cli, choice="Continue", reason="", **human())["status"] == "answered"
+    assert [s[3] for s in cli.signals] == [f"{RUN}:decide:v1"]
+
+
+def test_a_long_reason_is_cut_so_t3_still_shows_the_choice(ledger):
+    relay.present(ledger, record(), now=NOW)
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+    relay.answer(ledger, cli, choice="Continue", reason="r" * 9000, **human())
+    assert cli.signals[0][0] == {"choice": "Continue", "reason": "r" * relay.REASON_MAX}
+
+
+def test_a_question_that_cannot_be_rendered_is_not_marked_as_shown(ledger, monkeypatch):
+    def full(*_):
+        raise OSError("disk full")
+    with monkeypatch.context() as m:
+        m.setattr(relay, "_write_card", full)
+        with pytest.raises(OSError):
+            relay.present(ledger, record(), now=NOW)
+    assert relay.present(ledger, record(), now=NOW)["status"] == "presented"
+    relay.present(ledger, record("next"), now=NOW)
+    cli = FakeCli([question("next")], [show(status="completed", result={"choice": "Stop"})])
+    with monkeypatch.context() as m:
+        m.setattr(relay, "_write_card", full)
+        with pytest.raises(OSError):
+            relay.reconcile(ledger, cli, now=NOW)
+    item, = relay.reconcile(ledger, cli, now=NOW)
+    assert item["next"]["runId"] == "next"
+
+
+def test_a_v01_deadline_without_a_zone_counts_as_local_time(ledger):
+    relay.present(ledger, record(), now=NOW)
+    relay.present(ledger, record("old"), now=NOW)
+    local = (NOW + dt.timedelta(hours=1)).astimezone().strftime("%Y-%m-%dT%H:%M:%S")
+    ledger.db.execute("UPDATE checkpoints SET record=json_set(record, '$.deadline', ?) WHERE run_id='old'", (local,))
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+    out = relay.answer(ledger, cli, choice="Continue", reason="", **human())
+    assert out["status"] == "answered" and out["next"]["runId"] == "old"
+
+
 def test_record_validation(ledger):
     bad = record()
     del bad["choices"]
@@ -267,6 +363,8 @@ def test_record_validation(ledger):
         relay.present(ledger, bad, now=NOW)
     with pytest.raises(ValueError, match="time zone"):
         relay.present(ledger, dict(record(), deadline="2026-12-03T11:00:00"), now=NOW)
+    with pytest.raises(ValueError, match="choices"):
+        relay.present(ledger, dict(record(), choices=[{"value": 42}]), now=NOW)
     with pytest.raises(ValueError, match="positive integer"):
         relay.present(ledger, record(version=True), now=NOW)
 

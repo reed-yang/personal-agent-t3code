@@ -117,13 +117,13 @@ def _relay(p):
     src.add_argument("--record", help="the PA-CHECKPOINT v1 JSON record")
     src.add_argument("--record-file")
     an = sub.add_parser("answer")
+    an.add_argument("--run", required=True, help="runId of the question the user answered")
+    an.add_argument("--wait", required=True, help="wait of that question")
+    an.add_argument("--version", type=int, required=True, help="version of that question")
     an.add_argument("--choice", required=True)
     an.add_argument("--reason", default="")
     an.add_argument("--created-by", required=True, help="createdBy of the user's message")
     an.add_argument("--creation-source", required=True, help="creationSource of the user's message")
-    an.add_argument("--run", default=None)
-    an.add_argument("--wait", default=None)
-    an.add_argument("--version", type=int, default=None)
     sub.add_parser("status")
     sub.add_parser("reconcile")
     cd = sub.add_parser("cards", help="send confirmation cards and relay their answers")
@@ -186,7 +186,7 @@ def _relay(p):
                 out = {"status": "idle"}
             else:
                 out = card_tick()
-            if args.quiet_idle and out.get("status") in ("idle", "disabled"):
+            if args.quiet_idle and out.get("status") in ("idle", "disabled", "busy"):
                 return 0
         else:
             out = relay.status(ledger)

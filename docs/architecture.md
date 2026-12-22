@@ -144,6 +144,8 @@ choice (or asks which one you meant) and calls `pa relay answer`, which:
 
 - checks the source labels supplied by the Inbox model (`user` and either
   `web` or `mobile`);
+- answers only the run, wait and version it is given, so a late reply cannot
+  reach the next question;
 - refuses an answer after the deadline or for a superseded version;
 - signals the workflow once, with the ID `<run>:<wait>:v<version>`, and
   confirms with `t3 workflow show`, because a signal can be accepted without

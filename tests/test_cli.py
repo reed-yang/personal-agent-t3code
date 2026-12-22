@@ -30,7 +30,8 @@ def test_help_lists_the_commands(capsys):
 
 
 def test_relay_refuses_the_card_source(capsys):
-    main(["relay", "answer", "--choice", "Continue", "--created-by", "user", "--creation-source", "card"])
+    main(["relay", "answer", "--run", RUN, "--wait", "decide", "--version", "1", "--choice", "Continue",
+          "--created-by", "user", "--creation-source", "card"])
     assert out_json(capsys)["status"] == "not_human"
 
 

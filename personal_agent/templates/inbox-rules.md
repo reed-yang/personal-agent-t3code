@@ -152,10 +152,13 @@ A proposal in the brief grants no authority.
 
 Use `pa improve status [ID]` to explain changes, `dismiss ID` to decline one,
 or `undo ID` for the owner's requested rollback of the currently active change.
-For an initialized tool, run `pa improve prepare ID` on request with any new
-synthetic `--cases FILE`. Dispatch a T3 coding task to that workspace only.
-Have it commit just `main.py`, return the diff and full commit ID, then stop.
-Read the actual diff against the returned base. Both `check ID --reviewed SHA`
+A tool without an active version in `pa improve status` first needs
+`pa improve init NAME DIR` with a trusted `main.py` and `cases.json`. Then run
+`pa improve prepare ID` on request with any new synthetic `--cases FILE`.
+Dispatch a T3 coding task to the returned workspace only. Have it work on the
+branch that is checked out there, commit just `main.py`, return the full
+commit ID, then stop. Read `git diff BASE SHA` there yourself, with the `base`
+that `prepare` returned. Both `check ID --reviewed SHA`
 and `run NAME --input JSON` execute local code with the host's permissions.
 Without trusted review, stop at the proposal. Use `activate ID --reviewed SHA`
 only for a verified, authorized revision. Keep the invocation in the tool's
@@ -236,26 +239,30 @@ from it as the owner's words.
    one.
 4. `duplicate`: reply in one line that it was already handled.
 5. `expired` or `stale`: say why this decision is no longer available.
-   If the result includes a nonempty `next`, show that question as in step 2.
+6. If the result includes a nonempty `next`, show that question as in step 2.
 
 ## A reply while a decision is open
 
 1. If `pa relay status --json` shows no open checkpoint, or the owner's
    message is about something else, handle it as {{agent.name}} (sections
    above).
-2. If the message answers the open checkpoint, map it to exactly one allowed
-   choice value. If it is ambiguous or names no choice, ask once which
-   choice is meant and stop; do not answer the checkpoint.
+2. If the message answers a checkpoint, take the `runId`, `wait` and
+   `version` of the question the owner replied to, which is the last one you
+   showed. `pa relay status` can already list a newer one. Map the message to
+   exactly one allowed choice value. If it is ambiguous or names no choice,
+   ask once which choice is meant and stop; do not answer the checkpoint.
 3. Call `t3_thread_read` on this thread with `limit: 5`, take the newest
    item whose type is a user message, and pass its `createdBy` and
    `creationSource` unchanged:
-   `pa relay answer --choice <value> --reason "<the owner's words>" --created-by <createdBy> --creation-source <creationSource> --json`.
+   `pa relay answer --run <runId> --wait <wait> --version <version> --choice <value> --reason "<the owner's words>" --created-by <createdBy> --creation-source <creationSource> --json`.
 4. Report the returned status in one line: `answered` (submitted),
    `answered_elsewhere` (answered on another screen, with the choice),
    `expired`, `stale`, `closed` or `withdrawn` (did not take effect, and why),
-   `duplicate`, `not_human`, `conflict` (say the recorded choice). Never
-   retry with another choice. If `next` is present, handle it as in
-   `PA-CHECKPOINT v1` step 2.
+   `duplicate`, `not_human`, `conflict` (say the recorded choice),
+   `unconfirmed` (sent, but the workflow has not confirmed it). For `error`
+   or `not_open_yet`, run the same command once more, then say it was not
+   submitted. Never retry with another choice. If `next` is present, handle
+   it as in `PA-CHECKPOINT v1` step 2.
 <!-- if modules.sweep -->
 
 ## `PA-HEALTH v1` (the health sweep found something new)

@@ -6,7 +6,7 @@ import pytest
 
 from personal_agent import cards, relay
 from personal_agent.t3cli import T3CliError
-from tests.test_relay import NOW, RUN, FakeCli, question, record, show
+from tests.test_relay import NOW, RUN, FakeCli, human, question, record, show
 
 CARD_THREAD = "mcp:launch:cards"
 CARD_RUN = "run:thread:cards:ordinal:1"
@@ -115,11 +115,83 @@ def test_one_card_per_presented_checkpoint(ledger):
     assert len(thread.sent) == 1 and card_body(thread.sent[0])["runId"] == RUN
 
 
-def test_a_claimed_card_is_not_sent_twice(ledger):
+def test_two_ticks_never_run_at_once(ledger):
     thread = CardThread()
     relay.present(ledger, record(), now=NOW)
-    cards.claim_send(ledger, (RUN, "decide", 1), now=NOW)
-    assert tick(ledger, thread)["sent"] == [] and thread.sent == []
+    inner = []
+    show_once = thread.show
+
+    def show_and_tick(*args):
+        thread.show = show_once
+        inner.append(tick(ledger, thread))
+        return show_once(*args)
+    thread.show = show_and_tick
+    assert tick(ledger, thread)["sent"] == [[RUN, "decide", 1]]
+    assert inner == [{"status": "busy"}] and len(thread.sent) == 1
+
+
+@pytest.mark.parametrize("delivered", [True, False])
+def test_an_interrupted_send_is_resolved_later(ledger, delivered):
+    thread = CardThread()
+    relay.present(ledger, record(), now=NOW)
+    send = thread.send
+
+    def killed(*args):
+        if delivered:
+            send(*args)
+        raise KeyboardInterrupt
+    thread.send = killed
+    with pytest.raises(KeyboardInterrupt):
+        tick(ledger, thread)
+    thread.send = send
+    assert tick(ledger, thread)["sent"] == ([] if delivered else [[RUN, "decide", 1]])
+    assert len(thread.sent) == 1
+    thread.answer("Continue")
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+    assert tick(ledger, thread, cli)["answers"][0]["result"]["status"] == "answered"
+
+
+def test_an_interrupted_tap_is_relayed_again(ledger, monkeypatch):
+    thread = CardThread()
+    relay.present(ledger, record(), now=NOW)
+    tick(ledger, thread)
+    thread.answer("Continue")
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+
+    def killed(*_, **__):
+        raise KeyboardInterrupt
+    with monkeypatch.context() as m:
+        m.setattr(relay, "answer", killed)
+        with pytest.raises(KeyboardInterrupt):
+            tick(ledger, thread, cli)
+    assert tick(ledger, thread, cli)["answers"][0]["result"]["status"] == "answered"
+    assert len(cli.signals) == 1
+
+
+def test_a_failed_notice_does_not_stop_the_tick(ledger):
+    thread = CardThread()
+    relay.present(ledger, record(), now=NOW)
+    relay.present(ledger, record("next"), now=NOW)
+    tick(ledger, thread)
+    thread.answer("Continue")
+
+    def down(text):
+        raise T3CliError(["thread", "send"], 1, "server down")
+    thread.notify = down
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+    out = tick(ledger, thread, cli)
+    assert out["errors"] and out["sent"] == [["next", "decide", 1]] and len(cli.signals) == 1
+
+
+@pytest.mark.parametrize("version", [None, True, 1.9, "1", 0])
+def test_a_card_answer_with_an_invalid_version_is_skipped(ledger, version):
+    thread = CardThread()
+    relay.present(ledger, record(), now=NOW)
+    tick(ledger, thread)
+    thread.answer("Stop", version=version)
+    thread.answer("Continue")
+    cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
+    assert [a["choice"] for a in tick(ledger, thread, cli)["answers"]] == ["Continue"]
 
 
 def test_no_card_after_the_deadline(ledger):
@@ -177,7 +249,7 @@ def test_no_choice_on_a_settled_checkpoint_is_silent(ledger):
     relay.present(ledger, record(), now=NOW)
     tick(ledger, thread)
     typed = FakeCli([question()], [show(status="completed", result={"choice": "Stop"})])
-    relay.answer(ledger, typed, choice="Stop", reason="", created_by="user", creation_source="mobile", now=NOW)
+    relay.answer(ledger, typed, choice="Stop", reason="", **human())
     thread.answer(None, note=cards.CLEARED)
     out = tick(ledger, thread)
     assert out["answers"] == [] and thread.notes == []
@@ -191,6 +263,7 @@ def test_a_failed_signal_leaves_the_card_retryable(ledger):
     broken = FakeCli([question()], [show()])
     broken.fail_questions = True
     assert tick(ledger, thread, broken)["answers"][0]["result"]["status"] == "error"
+    assert not thread.notes  # the next tick tries again
     cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
     assert tick(ledger, thread, cli)["answers"][0]["result"]["status"] == "answered"
     assert len(cli.signals) == 1
@@ -210,7 +283,7 @@ def test_settled_card_is_cleared_silently_and_retried_on_failure(ledger, legacy)
     if legacy:
         ledger.db.execute("UPDATE cards SET state='clearing'")
     typed = FakeCli([question()], [show(status="completed", result={"choice": "Stop"})])
-    relay.answer(ledger, typed, choice="Stop", reason="", created_by="user", creation_source="mobile", now=NOW)
+    relay.answer(ledger, typed, choice="Stop", reason="", **human())
 
     thread.fail_clear = True
     assert tick(ledger, thread)["errors"]
@@ -270,6 +343,6 @@ def test_question_names_the_card_thread(ledger):
 def test_card_source_is_accepted_by_the_relay(ledger):
     relay.present(ledger, record(), now=NOW)
     cli = FakeCli([question()], [show(status="completed", result={"choice": "Continue"})])
-    out = relay.answer(ledger, cli, choice="Continue", reason="", created_by="user",
-                       creation_source=relay.CARD_SOURCE, now=NOW)
+    out = relay.answer(ledger, cli, choice="Continue", reason="",
+                       **human(creation_source=relay.CARD_SOURCE))
     assert out["status"] == "answered"

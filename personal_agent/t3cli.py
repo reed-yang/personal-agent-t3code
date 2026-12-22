@@ -14,11 +14,10 @@ from typing import Any
 
 
 class T3CliError(RuntimeError):
-    def __init__(self, args: list[str], returncode: int, stderr: str):
-        self.args_ = args
+    def __init__(self, args: list[str], returncode: int, output: str):
         self.returncode = returncode
-        self.stderr = stderr
-        super().__init__(f"t3 {' '.join(args[:3])}: exit {returncode}: {stderr.strip()[-300:]}")
+        # Name only the subcommand: later arguments can hold the owner's words.
+        super().__init__(f"t3 {' '.join(args[:2])}: exit {returncode}: {output.strip()[-300:]}")
 
 
 def t3_bin() -> str:
@@ -50,7 +49,7 @@ def run_text(args: list[str], *, base_dir: str | None = None, stdin: str | None 
     except OSError as e:
         raise T3CliError(args, -1, f"cannot run {argv[0]}: {e.strerror or e}; set T3_BIN") from None
     if p.returncode != 0:
-        raise T3CliError(args, p.returncode, p.stderr or p.stdout)
+        raise T3CliError(args, p.returncode, p.stdout[-150:] + "\n" + p.stderr)
     return p.stdout
 
 

@@ -73,9 +73,9 @@ def present(state, run):
     return pa(state, "present", "--record-file", str(record))
 
 
-def answer(state, choice, *extra):
-    return pa(state, "answer", "--choice", choice, "--reason", "iso test",
-              "--created-by", "user", "--creation-source", "mobile", *extra)
+def answer(state, run, choice):
+    return pa(state, "answer", "--run", run, "--wait", "decide", "--version", "1", "--choice", choice,
+              "--reason", "iso test", "--created-by", "user", "--creation-source", "mobile")
 
 
 def ended(run, timeout=30.0):
@@ -86,7 +86,7 @@ def ended(run, timeout=30.0):
 def test_answer_completes_and_acts_once(tmp_path):
     run = start("answer")
     assert present(tmp_path, run)["status"] == "presented"
-    assert answer(tmp_path, "continue")["status"] == "answered"
+    assert answer(tmp_path, run, "continue")["status"] == "answered"
     done = ended(run)
     assert done["run"]["status"] == "completed" and done["run"]["result"] == {"choice": "Continue"}
     assert [e["value"]["choice"] for e in acted(run)] == ["Continue"]
@@ -98,7 +98,7 @@ def test_restart_while_waiting(tmp_path):
     subprocess.run(["zsh", "-f", str(ISO), "restart"], check=True, timeout=120,
                    env={**os.environ, "PA_ISO_BASE_DIR": BASE})
     until(lambda: question_open(run), timeout=60)
-    assert answer(tmp_path, "Revise")["status"] == "answered"
+    assert answer(tmp_path, run, "Revise")["status"] == "answered"
     done = ended(run)
     assert done["run"]["result"] == {"choice": "Revise"}
     assert len(acted(run)) == 1
@@ -107,8 +107,8 @@ def test_restart_while_waiting(tmp_path):
 def test_duplicate_answer(tmp_path):
     run = start("duplicate")
     present(tmp_path, run)
-    assert answer(tmp_path, "Continue")["status"] == "answered"
-    again = answer(tmp_path, "Continue", "--run", run, "--wait", "decide", "--version", "1")
+    assert answer(tmp_path, run, "Continue")["status"] == "answered"
+    again = answer(tmp_path, run, "Continue")
     assert again["status"] == "duplicate"
     ended(run)
     assert len(acted(run)) == 1
@@ -120,7 +120,7 @@ def test_answer_given_elsewhere_first(tmp_path):
     run_text(["workflow", "signal", json.dumps({"choice": "Stop"}), "--run", run, "--wait", "decide",
               "--id", f"iso-{SESSION}-raw"], base_dir=BASE)
     ended(run)
-    out = answer(tmp_path, "Continue")
+    out = answer(tmp_path, run, "Continue")
     assert out["status"] == "answered_elsewhere" and out["choice"] == "Stop"
     assert [e["value"]["choice"] for e in acted(run)] == ["Stop"]
 
@@ -130,7 +130,7 @@ def test_expiry_authorizes_nothing(tmp_path):
     present(tmp_path, run)
     done = ended(run, timeout=120)
     assert done["run"]["status"] == "stopped" and "expired" in (done["run"]["detail"] or "")
-    assert answer(tmp_path, "Continue")["status"] == "expired"
+    assert answer(tmp_path, run, "Continue")["status"] == "expired"
     assert acted(run) == []
 
 
@@ -144,7 +144,7 @@ def test_cancelled_run_releases_the_next_question(tmp_path):
     closed, = pa(tmp_path, "reconcile")["settled"]
     assert closed["runId"] == first and closed["next"]["runId"] == second
     assert not acted(first)
-    assert answer(tmp_path, "Stop")["status"] == "answered"
+    assert answer(tmp_path, second, "Stop")["status"] == "answered"
 
 
 def test_reused_start_key_is_the_same_run():

@@ -12,7 +12,8 @@ memory. For a reproducible defect, record the observed and expected behavior
 with a short task reference. Use `--kind correction` for an owner correction,
 `failure` for a reproduced failure or `lesson` for an observation. Reuse the
 same tool name and descriptions to group reports. A repeated reference counts
-once. Two distinct lesson references produce a proposal. A correction or
+once, and an owner correction upgrades a lesson from the same task. Two
+distinct lesson references produce a proposal. A correction or
 reproduced failure needs only one. The brief can show one pending proposal.
 
 `pa improve status` lists the changes and active commits. `status ID` shows
@@ -49,13 +50,15 @@ field() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])'
 id=$(pa improve record references --ref draft-a --kind correction \
   --observed "Same text triggers review" --expected "Review changed text" | field id)
 work=$(pa improve prepare "$id" | field workspace)
+base=$(pa improve prepare "$id" | field base)
 cp examples/research/improved.py "$work/main.py"
 git -C "$work" commit -qam "Skip identical recaptures in citation review"
 rev=$(git -C "$work" rev-parse HEAD)
-git -C "$work" show "$rev"
+git -C "$work" diff "$base" "$rev"
 ```
 
-Inspect the complete change before running it. In the Inbox, the coding task
+Inspect the complete change from the base before running it. The last commit
+alone can hide an earlier one. In the Inbox, the coding task
 edits and commits only `main.py` in the returned workspace. It stops before
 checking or activating. T3 dispatch uses the usual Inbox worker instructions.
 Only proceed with a trusted review of the exact commit.
