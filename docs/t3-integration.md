@@ -55,9 +55,9 @@ Workflows are a Labs feature: turn them on in T3 under **Settings → Labs →
 Workflows**. Workflow files go in the `workflows/` folder of the T3 home
 (`~/.t3/workflows/` by default). v0.1 ships two:
 
-- `pa-ask.ts` asks you one question through the Inbox and keeps the answer in
-  the workflow store at `pa/ask/<topic>`, where other workflows and `pa` can
-  read it.
+- `pa-ask.ts` asks one question through the Inbox. Read `run.result` from
+  `t3 workflow show <run> --json` for that question. The workflow store at
+  `pa/ask/<topic>` holds only the latest outcome for the topic.
 - `relay-toy.ts` runs one checkpoint end to end (Continue, Revise or Stop) and
   acts on the answer once. Use it to test the relay and cards after setup.
 
@@ -65,6 +65,14 @@ Both post their question as a `PA-CHECKPOINT v1` record with a recorded step
 that first claims `pa/relay/<run>/<wait>/v<version>` in the store, so a resumed
 run does not post twice, and then open a T3 `ask`. Both can write to a file
 instead of the Inbox (`sink: "file"`) for tests.
+
+For `pa-ask`, check `source` before acting on `choice`. Delivery time counts
+against the recorded deadline. Only `answer` means the user chose `choice`
+by that deadline. A late answer (`late`) or a timeout (`default`) gives
+`defaultChoice` or `null` if none was set. A withdrawal (`withdrawn`) always
+sets `choice` to `null`. If `t3 workflow show` cannot confirm why the question
+closed without an answer, T3 pauses the run and retries the `record` step
+without writing a default.
 
 A workflow `ask` creates a "Needs you" record in T3 but, in the tested version,
 does not push to the phone. That is why decisions go through the Inbox thread,
