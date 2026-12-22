@@ -52,6 +52,8 @@ export PA_ISO_BASE_DIR=/tmp/pa-iso-t3 PA_ISO_PORT=3999
 host/macos/iso-t3.sh start
 mkdir -p "$PA_ISO_BASE_DIR/workflows"
 cp workflows/pa-ask.ts workflows/relay-toy.ts "$PA_ISO_BASE_DIR/workflows/"
+# Load both definitions before the first test starts a workflow.
+host/macos/iso-t3.sh restart
 uv run --python 3.12 --with pytest pytest tests/iso -m iso
 host/macos/iso-t3.sh stop
 ```

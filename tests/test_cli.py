@@ -5,7 +5,7 @@ import pytest
 
 from personal_agent import doctor, paths
 from personal_agent.__main__ import main
-from tests.test_relay import RUN, record
+from tests.test_relay import NOW, RUN, record
 
 ENV_ID = "00000000-0000-4000-8000-000000000001"
 
@@ -34,7 +34,8 @@ def test_relay_refuses_the_card_source(capsys):
     assert out_json(capsys)["status"] == "not_human"
 
 
-def test_relay_present_and_status_use_the_state_dir(tmp_path, capsys):
+def test_relay_present_and_status_use_the_state_dir(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("personal_agent.cli._utcnow", lambda: NOW)
     rec = tmp_path / "record.md"
     rec.write_text("PA-CHECKPOINT v1\n```json\n" + json.dumps(record()) + "\n```\n")
     assert main(["relay", "present", "--record-file", str(rec), "--json"]) == 0

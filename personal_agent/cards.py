@@ -75,11 +75,9 @@ def _key(data: dict) -> tuple:
 def claim_send(ledger: relay.Ledger, key: tuple, *, now: dt.datetime) -> bool:
     """Reserve the one card for a checkpoint; False if another caller already has."""
     _init(ledger)
-    with ledger.tx() as db:
-        if db.execute("SELECT 1 FROM cards WHERE run_id=? AND wait=? AND version=?", key).fetchone():
-            return False
-        db.execute("INSERT INTO cards VALUES (?,?,?,'sending',?,NULL)", (*key, relay.iso(now)))
-    return True
+    return ledger.db.execute(
+        "INSERT INTO cards VALUES (?,?,?,'sending',?,NULL) ON CONFLICT(run_id, wait, version) DO NOTHING",
+        (*key, relay.iso(now))).rowcount == 1
 
 
 def _set(ledger: relay.Ledger, key: tuple, state: str, now: dt.datetime, *, only: tuple,
@@ -91,11 +89,6 @@ def _set(ledger: relay.Ledger, key: tuple, state: str, now: dt.datetime, *, only
             f" WHERE run_id=? AND wait=? AND version=? AND state IN ({marks})",
             (state, relay.iso(now), json.dumps(answer, ensure_ascii=False) if answer else None,
              *key, *only)).rowcount == 1
-
-
-def _checkpoint(ledger: relay.Ledger, key: tuple):
-    rows = ledger.rows("run_id=? AND wait=? AND version=?", key)
-    return rows[0] if rows else None
 
 
 def _unsent(ledger: relay.Ledger, now: dt.datetime) -> list:
@@ -166,7 +159,7 @@ def tick(ledger: relay.Ledger, cli, *, card_thread: str, show, send, notify,
         key = _key(data)
         if not _set(ledger, key, "answered", now, only=("sent", "clearing"), answer=data):
             continue
-        row = _checkpoint(ledger, key)
+        row = ledger.checkpoint(key)
         choice, note = data.get("choice"), str(data.get("note") or "")
         if isinstance(choice, str) and choice:
             result = relay.answer(ledger, cli, choice=choice, reason=note, created_by="user",

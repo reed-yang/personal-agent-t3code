@@ -222,6 +222,8 @@ from it as the owner's words.
 3. `queued`: reply in one line that a decision is waiting behind the open
    one.
 4. `duplicate`: reply in one line that it was already handled.
+5. `expired` or `stale`: say why this decision is no longer available.
+   If the result includes a nonempty `next`, show that question as in step 2.
 
 ## A reply while a decision is open
 
@@ -237,7 +239,7 @@ from it as the owner's words.
    `pa relay answer --choice <value> --reason "<the owner's words>" --created-by <createdBy> --creation-source <creationSource> --json`.
 4. Report the returned status in one line: `answered` (submitted),
    `answered_elsewhere` (answered on another screen, with the choice),
-   `expired`, `stale` or `withdrawn` (did not take effect, and why),
+   `expired`, `stale`, `closed` or `withdrawn` (did not take effect, and why),
    `duplicate`, `not_human`, `conflict` (say the recorded choice). Never
    retry with another choice. If `next` is present, handle it as in
    `PA-CHECKPOINT v1` step 2.

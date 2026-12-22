@@ -1,8 +1,6 @@
 """Zero-model checks of `pa-ask` against an isolated T3 server.
 
-Start the server with `host/macos/iso-t3.sh start`, copy `workflows/pa-ask.ts`
-into `$PA_ISO_BASE_DIR/workflows/`, then run from the repository root:
-    PA_ISO_BASE_DIR=/tmp/pa-iso-t3 uv run --python 3.12 --with pytest pytest tests/iso -m iso
+Follow CONTRIBUTING.md to load the workflows and run the integration tests.
 """
 import json
 import os

@@ -2,7 +2,7 @@
 
 A workflow posts a `PA-CHECKPOINT v1` record to the Inbox and opens `ask`. The
 Inbox agent calls `present` (claims the record, renders a card, returns the
-question) and, when the user replies, `answer` (checks who replied, the
+question) and, when the user replies, `answer` (checks the reported source, the
 deadline, the report version and that the question is still open, signals
 once with a stable ID, then confirms with `workflow show`). The SQLite ledger
 is the de-duplication record on the reporting side; nothing here treats a
@@ -24,6 +24,7 @@ HUMAN_SOURCES = {"web", "mobile"}
 # cards.tick passes it; `pa relay answer` refuses it.
 CARD_SOURCE = "card"
 LIVE = ("presented", "answering")
+ENDED_RUNS = {"completed", "stopped", "skipped", "cancelled", "failed"}
 REQUIRED = ("runId", "wait", "reportVersion", "title", "body", "choices", "deadline")
 CONFIRM_ATTEMPTS = 6
 CONFIRM_DELAY = 0.5
@@ -64,6 +65,10 @@ class Ledger:
             raise
         self.db.execute("COMMIT")
 
+    def checkpoint(self, key: tuple) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM checkpoints WHERE run_id=? AND wait=? AND version=?",
+                               key).fetchone()
+
     def rows(self, where: str, args=()) -> list[sqlite3.Row]:
         return self.db.execute(f"SELECT * FROM checkpoints WHERE {where} ORDER BY created_at, rowid",
                                args).fetchall()
@@ -81,11 +86,12 @@ def _validate(rec: dict) -> None:
     missing = [k for k in REQUIRED if k not in rec]
     if missing:
         raise ValueError(f"checkpoint record lacks {', '.join(missing)}")
-    if not isinstance(rec["reportVersion"], int) or rec["reportVersion"] < 1:
+    if type(rec["reportVersion"]) is not int or rec["reportVersion"] < 1:
         raise ValueError("reportVersion must be a positive integer")
     if not rec["choices"] or not all(isinstance(c, dict) and c.get("value") for c in rec["choices"]):
         raise ValueError("choices must be a non-empty list of {value, description}")
-    parse_time(rec["deadline"])
+    if not isinstance(rec["deadline"], str) or parse_time(rec["deadline"]).tzinfo is None:
+        raise ValueError("deadline must include a time zone")
 
 
 def question_text(rec: dict, card_link: str | None = None) -> str:
@@ -143,49 +149,68 @@ def _presented(ledger: Ledger, rec: dict) -> dict:
 def present(ledger: Ledger, rec: dict, *, now: dt.datetime) -> dict:
     _validate(rec)
     key = (rec["runId"], rec["wait"], rec["reportVersion"])
+    identity = {"runId": key[0], "wait": key[1], "version": key[2]}
     with ledger.tx() as db:
-        existing = db.execute("SELECT state FROM checkpoints WHERE run_id=? AND wait=? AND version=?",
-                              key).fetchone()
+        existing = ledger.checkpoint(key)
         if existing:
-            return {"status": "duplicate", "runId": key[0], "wait": key[1], "version": key[2],
-                    "state": existing["state"]}
+            return {"status": "duplicate", **identity, "state": existing["state"]}
+        if db.execute("SELECT 1 FROM checkpoints WHERE run_id=? AND wait=? AND version>?", key).fetchone():
+            return {"status": "stale", **identity}
         db.execute("UPDATE checkpoints SET state='superseded', updated_at=? WHERE run_id=? AND wait=?"
                    " AND version<? AND state IN ('presented','queued')", (iso(now), *key))
-        busy = db.execute("SELECT 1 FROM checkpoints WHERE state IN ('presented','answering')"
-                          " AND NOT (run_id=? AND wait=?)", key[:2]).fetchone()
+        busy = db.execute("SELECT * FROM checkpoints WHERE state IN ('presented','answering')").fetchone()
         state = "queued" if busy else "presented"
+        # Keep expired versions in the ledger so older deliveries stay superseded.
+        if now > parse_time(rec["deadline"]):
+            state = "expired"
         db.execute("INSERT INTO checkpoints VALUES (?,?,?,?,?,?,?,NULL)",
                    (*key, state, json.dumps(rec, ensure_ascii=False), iso(now), iso(now)))
-    if state == "queued":
-        open_row = ledger.rows("state IN ('presented','answering')")[0]
-        return {"status": "queued", "runId": key[0], "wait": key[1], "version": key[2],
-                "open": _summary(open_row)}
+        if state == "queued":
+            return {"status": "queued", **identity, "open": _summary(busy)}
+        if state == "expired":
+            nxt = _advance(ledger, now)
+    if state == "expired":
+        return {"status": state, **identity, "next": _presented(ledger, nxt) if nxt else None}
     return _presented(ledger, rec)
 
 
-def _settle(ledger: Ledger, row: sqlite3.Row, state: str, now: dt.datetime, answer: dict | None = None):
-    """Close a checkpoint and present the oldest queued one, if no other is live."""
+def _advance(ledger: Ledger, now: dt.datetime) -> dict | None:
+    """Promote at most one unexpired question in the caller's transaction."""
+    if ledger.db.execute("SELECT 1 FROM checkpoints WHERE state IN ('presented','answering')").fetchone():
+        return None
+    for row in ledger.rows("state='queued'"):
+        rec = json.loads(row["record"])
+        expired = now > parse_time(rec["deadline"])
+        ledger.db.execute("UPDATE checkpoints SET state=?, updated_at=? WHERE run_id=? AND wait=? AND version=?",
+                          ("expired" if expired else "presented", iso(now), row["run_id"], row["wait"], row["version"]))
+        if not expired:
+            return rec
+    return None
+
+
+def _settle(ledger: Ledger, row: sqlite3.Row, outcome: tuple, now: dt.datetime) -> dict:
+    """Apply one observed outcome, whether from an answer, a card or the sweep."""
+    state, observed = outcome
+    key = row["run_id"], row["wait"], row["version"]
     with ledger.tx() as db:
-        db.execute("UPDATE checkpoints SET state=?, updated_at=?, answer=COALESCE(?, answer)"
+        current = _summary(ledger.checkpoint(key))
+        if current["state"] not in (*LIVE, "queued"):
+            return {"status": "duplicate", **current}
+        if current["state"] == "answering" and state == "answered_elsewhere":
+            state = "answered" if current["choice"] == observed else "conflict"
+        db.execute("UPDATE checkpoints SET state=?, updated_at=?, answer=?"
                    " WHERE run_id=? AND wait=? AND version=?",
-                   (state, iso(now), json.dumps(answer) if answer else None,
-                    row["run_id"], row["wait"], row["version"]))
-        if db.execute("SELECT 1 FROM checkpoints WHERE state IN ('presented','answering')").fetchone():
-            return None
-        nxt = db.execute("SELECT * FROM checkpoints WHERE state='queued' ORDER BY created_at, rowid"
-                         " LIMIT 1").fetchone()
-        if nxt is None:
-            return None
-        db.execute("UPDATE checkpoints SET state='presented', updated_at=? WHERE run_id=? AND wait=?"
-                   " AND version=?", (iso(now), nxt["run_id"], nxt["wait"], nxt["version"]))
-    return _presented(ledger, json.loads(nxt["record"]))
+                   (state, iso(now), json.dumps({"choice": observed}) if observed else None, *key))
+        nxt = _advance(ledger, now)
+    return {**current, "status": state, "state": state, "choice": observed, "updatedAt": iso(now),
+            "next": _presented(ledger, nxt) if nxt else None}
 
 
 def closed_outcome(show: dict, wait: str):
     """(state, choice) once the ask named `wait` has closed, None while it is open or not yet asked."""
     step = next((s for s in show.get("steps", []) if s.get("name") == wait and s.get("kind") == "ask"), None)
     if step is None or step.get("status") != "completed":
-        return None
+        return ("closed", None) if (show.get("run") or {}).get("status") in ENDED_RUNS else None
     result = step.get("result")
     if isinstance(result, dict) and "choice" in result:
         return "answered_elsewhere", result["choice"]
@@ -197,16 +222,18 @@ def closed_outcome(show: dict, wait: str):
 
 
 def _target(ledger: Ledger, run_id, wait, version):
-    if run_id:
+    if run_id is not None:
         where, args = "run_id=?", [run_id]
-        if wait:
-            where, args = where + " AND wait=?", args + [wait]
-        if version:
-            where, args = where + " AND version=?", args + [version]
-        rows = ledger.rows(where, args)
-        return rows[-1] if rows else None
-    rows = ledger.rows("state IN ('presented','answering')")
-    return rows[0] if rows else None
+    else:
+        where, args = "state IN ('presented','answering')", []
+    if wait is not None:
+        where += " AND wait=?"
+        args.append(wait)
+    if version is not None:
+        where += " AND version=?"
+        args.append(version)
+    rows = ledger.rows(where, args)
+    return rows[-1] if rows else None
 
 
 def answer(ledger: Ledger, cli, *, choice: str, reason: str, created_by: str, creation_source: str,
@@ -233,7 +260,7 @@ def answer(ledger: Ledger, cli, *, choice: str, reason: str, created_by: str, cr
         return {"status": "invalid_choice", "allowed": [c["value"] for c in rec["choices"]]}
     run, wait_name, ver = row["run_id"], row["wait"], row["version"]
     if now > parse_time(rec["deadline"]):
-        return {"status": "expired", **_summary(row), "next": _settle(ledger, row, "expired", now)}
+        return _settle(ledger, row, ("expired", None), now)
 
     try:
         open_q = next((q for q in cli.questions() if q.get("runId") == run and q.get("name") == wait_name), None)
@@ -241,9 +268,7 @@ def answer(ledger: Ledger, cli, *, choice: str, reason: str, created_by: str, cr
             outcome = closed_outcome(cli.show(run), wait_name)
             if outcome is None:
                 return {"status": "not_open_yet", **_summary(row)}
-            closed_state, observed = outcome
-            nxt = _settle(ledger, row, closed_state, now, {"choice": observed} if observed else None)
-            return {"status": closed_state, **_summary(row), "choice": observed, "next": nxt}
+            return _settle(ledger, row, outcome, now)
     except T3CliError as e:
         return {"status": "error", "error": str(e)}
 
@@ -278,39 +303,24 @@ def answer(ledger: Ledger, cli, *, choice: str, reason: str, created_by: str, cr
         sleep(CONFIRM_DELAY)
     if outcome is None:
         return {"status": "unconfirmed", **_summary(row)}
-    closed_state, observed = outcome
-    if closed_state == "answered_elsewhere":
-        closed_state = "answered" if observed == canonical else "conflict"
-    nxt = _settle(ledger, row, closed_state, now, {"choice": observed} if observed else None)
-    return {"status": closed_state, **_summary(ledger.rows("run_id=? AND wait=? AND version=?",
-                                                          (run, wait_name, ver))[0]),
-            "choice": observed, "next": nxt}
+    return _settle(ledger, row, outcome, now)
 
 
 def reconcile(ledger: Ledger, cli, *, now: dt.datetime) -> list[dict]:
-    """Settle live checkpoints whose question closed outside the relay (Needs you, timeout, withdraw).
-
-    An item carries `next` when settling it presented the oldest queued checkpoint; the caller
-    must show that one to the user, since no Inbox turn did.
-    """
-    live = ledger.rows("state IN ('presented','answering')")
-    if not live:
+    """Remove closed queued questions before closing the one that can advance the queue."""
+    rows = ledger.rows("state='queued'") + ledger.rows("state IN ('presented','answering')")
+    if not rows:
         return []
     open_keys = {(q.get("runId"), q.get("name")) for q in cli.questions()}
     settled = []
-    for row in live:
+    for row in rows:
         if (row["run_id"], row["wait"]) in open_keys:
             continue
         outcome = closed_outcome(cli.show(row["run_id"]), row["wait"])
-        if outcome is None:
-            continue
-        state, observed = outcome
-        if row["state"] == "answering" and state == "answered_elsewhere":
-            sent = json.loads(row["answer"] or "{}").get("choice")
-            state = "answered" if sent == observed else "conflict"
-        nxt = _settle(ledger, row, state, now, {"choice": observed} if observed else None)
-        settled.append({**_summary(row), "state": state, "choice": observed,
-                        **({"next": nxt} if nxt else {})})
+        if outcome:
+            item = _settle(ledger, row, outcome, now)
+            if item.pop("status") != "duplicate":
+                settled.append(item)
     return settled
 
 

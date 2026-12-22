@@ -1,8 +1,6 @@
 """Zero-model checks of the relay and `relay-toy` against an isolated T3 server.
 
-Start the server with `host/macos/iso-t3.sh start`, copy `workflows/relay-toy.ts`
-into `$PA_ISO_BASE_DIR/workflows/`, then run from the repository root:
-    PA_ISO_BASE_DIR=/tmp/pa-iso-t3 uv run --python 3.12 --with pytest pytest tests/iso -m iso
+Follow CONTRIBUTING.md to load the workflows and run the integration tests.
 The `t3` binary is `$T3_BIN` or `t3` on PATH. Config and state are temporary.
 """
 import json
@@ -134,6 +132,19 @@ def test_expiry_authorizes_nothing(tmp_path):
     assert done["run"]["status"] == "stopped" and "expired" in (done["run"]["detail"] or "")
     assert answer(tmp_path, "Continue")["status"] == "expired"
     assert acted(run) == []
+
+
+def test_cancelled_run_releases_the_next_question(tmp_path):
+    first = start("cancel")
+    assert present(tmp_path, first)["status"] == "presented"
+    second = start("next")
+    assert present(tmp_path, second)["status"] == "queued"
+    run_json(["workflow", "cancel", first, "--json"], base_dir=BASE)
+    until(lambda: not question_open(first))
+    closed, = pa(tmp_path, "reconcile")["settled"]
+    assert closed["runId"] == first and closed["next"]["runId"] == second
+    assert not acted(first)
+    assert answer(tmp_path, "Stop")["status"] == "answered"
 
 
 def test_reused_start_key_is_the_same_run():
