@@ -41,7 +41,7 @@ def test_self_host_runs_locally(monkeypatch):
 def test_without_a_registry_only_the_local_host_exists():
     hosts = load_hosts()
     assert list(hosts) == [LOCAL]
-    assert hosts[LOCAL] == Host("local", None, "local", "zsh", 3773, "~/.t3")
+    assert hosts[LOCAL] == Host("local", None, "local", "zsh")
     with pytest.raises(HostConfigError, match="unknown host 'home-mac'"):
         get_host("home-mac")
 

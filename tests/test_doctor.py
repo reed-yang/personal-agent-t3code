@@ -1,11 +1,14 @@
 import json
 import plistlib
 import shlex
+import subprocess
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
-from personal_agent import doctor
+from personal_agent import doctor, paths
 from personal_agent.__main__ import main
 from personal_agent.doctor import collect, evaluate, probe_script
 from personal_agent.hosts import Host
@@ -137,10 +140,66 @@ def test_probe_uses_the_host_port_home_and_local_binary(monkeypatch):
     monkeypatch.setenv("T3_BIN", "/opt/t3 tools/t3")
     local = probe_script(Host("local", None, "local", "zsh", port=4000, t3_home="~/t3 data"))
     assert f"{shlex.quote('/opt/t3 tools/t3')} --version" in local
-    assert "http://127.0.0.1:4000/.well-known/t3/environment" in local
+    assert "port=4000\n" in local
     assert "PA_T3_HOME='~/t3 data' python3" in local
+    monkeypatch.setenv("T3CODE_HOME", "/srv/this-mac")
     remote = probe_script(Host("home-mac", None, "home-mac", "zsh"))
-    assert "$(t3 --version" in remote and ":3773/" in remote and "PA_T3_HOME='~/.t3'" in remote
+    assert "$(t3 --version" in remote and "PA_T3_HOME='~/.t3'" in remote and "this-mac" not in remote
+
+
+@pytest.fixture
+def servers():
+    """Start loopback servers that answer the descriptor request with their own name."""
+    running = []
+
+    def start(name):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"environmentId": name}).encode())
+
+            def log_message(self, *args):
+                pass
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        running.append(server)
+        return server.server_port
+    yield start
+    for server in running:
+        server.shutdown()
+        server.server_close()
+
+
+def _t3_home(folder, port, **settings):
+    (folder / "userdata").mkdir(parents=True)
+    (folder / "userdata" / "server-runtime.json").write_text(json.dumps({"port": port}))
+    (folder / "userdata" / "settings.json").write_text(json.dumps(settings))
+    return str(folder)
+
+
+def test_the_local_probe_reads_the_server_the_t3_command_uses(tmp_path, monkeypatch, servers):
+    other, home = servers("other"), _t3_home(tmp_path / "t3 home", servers("mine"), workflowsEnabled=True)
+    monkeypatch.setenv("T3CODE_HOME", home)
+    data = collect(Host("local", None, "local", "zsh"))
+    assert data["descriptor"] == {"environmentId": "mine"} and data["settings"]["workflowsEnabled"] is True
+    # A port in hosts.json is used as written.
+    assert collect(Host("local", None, "local", "zsh", port=other))["descriptor"] == {"environmentId": "other"}
+
+
+def test_sweep_base_dir_also_selects_the_probed_server(tmp_path, monkeypatch, capsys, servers):
+    monkeypatch.setenv("T3CODE_HOME", _t3_home(tmp_path / "default", servers("default")))
+    base = _t3_home(tmp_path / "other", servers("other"))
+    main(["sweep", "--no-alert", "--json", "--base-dir", base])
+    capsys.readouterr()
+    assert json.loads((paths.state_dir() / "heartbeat.json").read_text())["environmentId"] == "other"
+
+
+def test_the_default_port_is_used_without_a_runtime_record(tmp_path):
+    script = probe_script(Host("local", None, "local", "zsh", t3_home=str(tmp_path)))
+    start = script.index("port=")
+    shell = script[start:script.index("printf '@@descriptor")] + "printf %s \"$port\""
+    assert subprocess.run(["sh", "-c", shell], text=True, capture_output=True).stdout == "3773"
 
 
 @pytest.fixture

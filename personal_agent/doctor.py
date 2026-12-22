@@ -5,6 +5,7 @@ provider instance names and the managed policy for linked environments.
 Optional features are problems only when the caller requires them.
 """
 import json
+import os
 import re
 import shlex
 from dataclasses import dataclass, field
@@ -26,7 +27,14 @@ FEATURES = {"workflows": "workflows_enabled", "linked-environments": "linked_env
 # Runs on the host with python3 >= 3.8. A failed read leaves its section empty.
 _PROBE = r"""
 printf '@@version\n'; (v=$(@T3@ --version 2>/dev/null) && printf '%s\n' "$v" | head -1) || true
-printf '@@descriptor\n'; curl -fsS --max-time 5 @URL@ 2>/dev/null || true
+port=@PORT@
+[ -n "$port" ] || port=$(PA_T3_HOME=@T3HOME@ python3 - <<'PY' 2>/dev/null
+import json, os
+p = os.path.join(os.path.expanduser(os.environ["PA_T3_HOME"]), "userdata", "server-runtime.json")
+print(int(json.load(open(p))["port"]))
+PY
+) || port=3773
+printf '@@descriptor\n'; curl -fsS --max-time 5 "http://127.0.0.1:$port@PATH@" 2>/dev/null || true
 printf '\n@@settings\n'
 PA_T3_HOME=@T3HOME@ python3 - <<'PY' 2>/dev/null || true
 import json, os
@@ -104,11 +112,13 @@ def _sections(text: str) -> dict[str, str]:
 
 
 def probe_script(host: Host) -> str:
-    # On this machine use the same binary as every other `t3` call; elsewhere the login shell's.
-    t3 = shlex.quote(t3cli.t3_bin()) if is_local(host) else "t3"
+    # On this machine use the same binary and data directory as every other `t3` call.
+    local = is_local(host)
+    t3 = shlex.quote(t3cli.t3_bin()) if local else "t3"
+    home = host.t3_home or (local and os.environ.get("T3CODE_HOME")) or "~/.t3"
     # Quoted, so a leading "~" reaches python unexpanded and expanduser resolves it.
-    return (_PROBE.replace("@URL@", shlex.quote(f"http://127.0.0.1:{host.port}{DESCRIPTOR_PATH}"))
-            .replace("@T3HOME@", shlex.quote(host.t3_home))
+    return (_PROBE.replace("@PORT@", str(host.port or "")).replace("@PATH@", DESCRIPTOR_PATH)
+            .replace("@T3HOME@", shlex.quote(home))
             .replace("@T3@", t3))
 
 

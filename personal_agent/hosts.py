@@ -8,7 +8,8 @@ on. More hosts go in `$PA_CONFIG_DIR/hosts.json`:
                      "environmentId": "...", "port": 3773, "t3Home": "~/.t3"}}
 
 `ssh` is "local" or an ssh destination; `environmentId` (optional) is checked by
-`pa doctor` against the host's environment descriptor.
+`pa doctor` against the host's environment descriptor. Without `port`, the port that
+host's T3 server recorded is used.
 """
 import json
 from dataclasses import dataclass
@@ -17,8 +18,6 @@ from pathlib import Path
 from . import paths
 
 LOCAL = "local"
-DEFAULT_PORT = 3773
-DEFAULT_T3_HOME = "~/.t3"
 
 
 class HostConfigError(ValueError):
@@ -31,15 +30,16 @@ class Host:
     environment_id: str | None
     ssh: str  # "local" runs on this machine; otherwise an ssh destination
     shell: str  # login shell used on the remote side ("zsh" or "bash")
-    port: int = DEFAULT_PORT  # the T3 server's port on that host's loopback
-    t3_home: str = DEFAULT_T3_HOME  # the T3 data directory on that host
+    port: int | None = None  # the T3 server's loopback port; None: the one it recorded
+    t3_home: str | None = None  # the T3 data directory on that host; None: T3's default
 
 
 def _host(name: str, entry: dict) -> Host:
     if not isinstance(entry, dict) or not entry.get("ssh"):
         raise HostConfigError(f"host {name!r} needs an \"ssh\" entry (\"local\" or an ssh destination)")
+    port = entry.get("port")
     return Host(name, entry.get("environmentId"), entry["ssh"], entry.get("shell", "zsh"),
-                int(entry.get("port", DEFAULT_PORT)), entry.get("t3Home", DEFAULT_T3_HOME))
+                None if port is None else int(port), entry.get("t3Home"))
 
 
 def load_hosts(path: Path | None = None) -> dict[str, Host]:

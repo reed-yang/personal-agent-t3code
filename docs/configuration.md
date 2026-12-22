@@ -150,7 +150,7 @@ In `$PA_CONFIG_DIR`:
 | `cards.json` | `pa init`, with `cards` on | Project ID, thread ID, environment ID and folder of the card thread |
 | `projects.json` | `pa projects set` | Cache of T3 project IDs and folders for the sweep and the brief |
 | `routes.json` | `pa routes set` | Route registry |
-| `hosts.json` | You, optional | Hosts for `pa doctor [host]`, `pa sweep --host` and `pa routes`; without it only `local` is known. Each entry: `ssh` (`"local"` or an ssh destination), and optionally `shell` (`zsh`), `environmentId`, `port` (`3773`) and `t3Home` (`~/.t3`) |
+| `hosts.json` | You, optional | Hosts for `pa doctor [host]`, `pa sweep --host` and `pa routes`; without it only `local` is known. Each entry: `ssh` (`"local"` or an ssh destination), and optionally `shell` (`zsh`), `environmentId`, `port` (the one the running server recorded, else `3773`) and `t3Home` (`~/.t3`; for `local`, `$T3CODE_HOME` first) |
 | `expected-runs.json` | You, optional | Scheduled runs the sweep checks for a receipt, for example `[{"id": "daily-brief", "time": "08:00", "since": "2026-01-01T00:00:00Z"}]`; optional `graceMinutes` (30). `pa brief --due HH:MM` writes the `daily-brief` receipts |
 | `sweep.json` | You, optional | `{"stallMinutes": {"default": 120, "<workflow>": ...}}`: how long a workflow run may go without progress before the sweep reports it |
 

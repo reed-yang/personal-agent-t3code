@@ -240,6 +240,8 @@ def _sweep(p):
             host = get_host(args.host)
         except HostConfigError as e:
             return _config_error(e)
+        if args.base_dir:
+            host = dataclasses.replace(host, t3_home=args.base_dir)
         state_dir = Path(args.state_dir) if args.state_dir else paths.state_dir()
         cli = Client(args.base_dir)
         inbox = paths.inbox()
