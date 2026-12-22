@@ -15,7 +15,7 @@ flowchart TB
   cards["pa relay cards<br/>(every 30 s)"]
   cardthread["Card thread<br/>(Plan mode, optional)"]
   inbox["Inbox thread<br/>(front model)"]
-  ws[("Inbox workspace in git<br/>rules, MEMORY.md, knowledge/, hooks")]
+  ws[("Inbox workspace in git<br/>rules, MEMORY.md, knowledge/, private/, hooks")]
   child["Background agents<br/>(delegate_task, async)"]
   relay["pa relay<br/>(checkpoint ledger)"]
   linked["Linked host<br/>(optional)"]
@@ -45,15 +45,15 @@ in `$PA_CONFIG_DIR/profile.toml`. It holds:
 - the rules (`AGENTS.md`, which Codex reads, and `CLAUDE.md` for Claude Code),
   rendered with your agent's name, reply language, reply length, models and
   autonomy level;
-- the memory: `MEMORY.md` and `knowledge/<topic>.md`
-  ([context-and-memory.md](context-and-memory.md));
-- `.claude/settings.json` and hooks, which apply when the front model runs on
-  Claude Code: a memory snapshot after each turn, a reminder after each
-  context compaction, and, for a reply language not written in Latin script,
-  a check that sends a reply in the wrong script back once for a rewrite.
+- `MEMORY.md` for all sessions, `knowledge/<topic>.md` for topics read on
+  demand and `private/tasks.md` for the front model's open tasks;
+- `.claude/settings.json` and Claude Code hooks: snapshots of memory changes,
+  size warnings and a list of open tasks after compaction for the front model,
+  and a reply-language check for languages not written in Latin script.
 
-The rules and settings are generated: change `profile.toml` and run
-`pa init --update` to render them again. Memory files are never overwritten.
+Change `profile.toml` and run `pa init --update` to regenerate rules and
+settings. Both forms of `pa init` also [migrate open tasks](context-and-memory.md#upgrading-from-v01)
+without resetting memory.
 
 **The Inbox thread** is a normal top-level T3 thread in that project, titled
 "<name> Inbox" and started by `pa init` with the front model from
@@ -100,11 +100,10 @@ most about three short tool calls: a question, a status check, reading a file.
 Anything larger is dispatched.
 
 **Dispatch.** The front model calls `delegate_task` with `mode: "async"` and a
-brief that starts with the line `PA-TASK v1`, followed by the objective, what
-the memory already knows (and which knowledge files to read first),
-constraints and when to stop. It tells you in one line what it started, adds
-the task to `## Open tasks` in `MEMORY.md`, and ends its turn. It does not
-wait or poll.
+brief that starts with the line `PA-TASK v1`, followed by the objective, the
+fields the worker needs, the knowledge files to read, constraints and when to
+stop. It records the task in `private/tasks.md`, tells you in one line what it
+started, and ends its turn. It does not wait or poll.
 
 **Wake-up.** When a child reaches a terminal state, T3 wakes the parent thread
 with the child's final result. The child ends with fixed parts:
@@ -115,11 +114,11 @@ with the child's final result. The child ends with fixed parts:
   or failed and why;
 - `Question`: only when the child is blocked on you.
 
-The front model checks one main claim cheaply (the file exists, the quoted
-output is there), saves the lessons as dated route evidence, updates
-`## Open tasks`, and reports. Several children that serve one request are
-reported together when the last one finishes. A wake that changes nothing you
-are waiting for gets no reply.
+The front model reads `private/tasks.md`, checks one main claim (the file
+exists, the quoted output is there), saves the lessons as dated route evidence
+and deletes the finished task's line. It reports children that serve one request
+together when the last one finishes. A wake that changes nothing you are
+waiting for gets no reply.
 
 **Machine messages.** Messages that start with `PA-` come from the add-on, not
 from you, and never count as your answer, approval or preference:

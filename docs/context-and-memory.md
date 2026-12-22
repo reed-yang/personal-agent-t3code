@@ -24,11 +24,9 @@ errors, child reports already passed on, and machine messages that needed no
 action. The summary must state your reply language first.
 
 **A post-compact reminder.** A Claude Code `SessionStart` hook with the
-`compact` matcher prints a short restatement of the reply contract right after
-each compaction: the reply language, result-not-process, check
-`## Open tasks` before acting, and machine messages are never your requests.
-Summaries tend to be long and in English, and without this reminder a model
-can drift away from rules that are still in its files.
+`compact` matcher restates the reply language and length, asks for the result
+first and says machine messages are not your requests. For the front model
+only, it also shows the current contents of `private/tasks.md`.
 
 **Bounded tool output.** Claude Code's `bashOutputMaxChars` caps command output
 (5,000 characters in the template; longer output is saved to a file). The rules
@@ -66,14 +64,22 @@ reading happens in child threads that end when their task does.
 
 The memory is plain Markdown in the Inbox workspace.
 
-`MEMORY.md` is loaded on every turn. It has four sections:
+Every session in the workspace loads `MEMORY.md`, including workers. Keep only
+what a worker may know in its three sections:
 
 | Section | Contents |
 |---|---|
 | `## About you` | Facts about you: people, places, accounts by name, preferences |
 | `## Standing instructions` | Lasting instructions you gave, with the date |
-| `## Open tasks` | One line per dispatched or scheduled task: title, task ID, state, what you are waiting for |
 | `## Topic index` | One line per file in `knowledge/`: the file and when to read it, in the words a request would use |
+
+`private/tasks.md` has one line per dispatched or scheduled task: title, task
+ID, state and what you are waiting for. The front model reads it before acting
+on a child's result, a scheduled check or the daily brief. It deletes the line
+when the task ends. Earlier versions stay in git.
+
+The rules reserve `private/` for the front model. A worker gets only the task
+fields its brief names. [Prompt rules do not restrict file access](trust-model.md#memory-and-forgetting).
 
 `knowledge/<topic>.md` holds what the agent learned about routes on your
 machine, one topic per file. For example, `mail.md` might say which accounts
@@ -87,11 +93,15 @@ child's brief, so no child rediscovers a known route.
 
 ### Budget
 
-`MEMORY.md` is loaded on every turn, so it has a budget: about 60 lines and
-4,000 characters. Detail goes into topic files, which are read only when a
-request needs them. Index lines are written in the words a request would use,
-so a grep finds them. In v0.1 the budget is a rule for the model; an enforced
-limit is on the [roadmap](roadmap.md).
+`MEMORY.md` and `private/tasks.md` each have a 5,000-character budget. After
+an Edit, Write or Bash call that names either file, a Claude Code `PostToolUse`
+hook asks the front model to shorten it if it exceeds that budget. The hook
+neither blocks the call nor truncates the file.
+
+The hooks check the first non-meta user prompt in the session transcript.
+`PA-TASK` identifies a worker, even after a delegation note. A readable prompt
+without that marker identifies the front model. Workers and sessions with no
+readable prompt get neither task contents nor size warnings.
 
 ### Attribution
 
@@ -109,12 +119,26 @@ rather than adding a duplicate.
 
 ### Versioning
 
-A Claude Code `Stop` hook commits `MEMORY.md` and `knowledge/` to the
-workspace's git after every turn that changed them, with the message
+A Claude Code `Stop` hook commits `MEMORY.md`, `knowledge/` and `private/`
+to the workspace's git after every turn that changed them, with the message
 `memory: snapshot`. It is silent and never fails the turn. A wrong or lost edit
 can be found with `git log -p` and undone with `git revert`. `pa init` gives
 the workspace a local git identity (`Personal Agent <pa@localhost>`) if it has
 none, so the commit does not depend on your global git settings.
+
+### Upgrading from v0.1
+
+`pa init` and `pa init --update` create `private/tasks.md` only if it is
+missing. If `MEMORY.md` has one `## Open tasks` section, setup first commits
+any pending edits to `MEMORY.md`. It copies the section, including the heading,
+then removes just those bytes from `MEMORY.md`. Without an old section, setup
+creates an empty task list. Add `--dry-run` to preview either command.
+
+If the section is ambiguous or both lists exist, setup reports that it skipped
+the move and leaves the lists alone. If `MEMORY.md` changes during the copy,
+setup keeps the new task file and leaves the changed `MEMORY.md` intact.
+In these cases tasks may still be in the shared context. Compare the lists
+before removing any remaining task lines from `MEMORY.md`.
 
 ### View, edit and forget in chat
 

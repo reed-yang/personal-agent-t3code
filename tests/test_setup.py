@@ -240,7 +240,14 @@ def test_init_sets_up_workspace_project_and_thread(env, capsys):
     assert len(stop) == 1 and "memory-snapshot.sh" in stop[0]  # English: no reply guard
     for hook in setup.HOOKS:
         assert os.access(ws / ".claude" / "hooks" / hook, os.X_OK)
-    assert (ws / "MEMORY.md").read_text() == (ROOT / "examples" / "memory" / "MEMORY.md").read_text()
+    memory = (ws / "MEMORY.md").read_text()
+    assert memory == (ROOT / "examples" / "memory" / "MEMORY.md").read_text()
+    assert re.findall(r"^## .*", memory, re.M) == ["## About you", "## Standing instructions",
+                                                 "## Topic index"]
+    assert list((ws / "private").iterdir()) == [ws / "private/tasks.md"]
+    assert (ws / "private/tasks.md").read_text().strip() == "## Open tasks"
+    assert "private/tasks.md" in rules and "@private/" not in rules and "## Open tasks" not in rules
+    assert "private/" in rules.split("## Worker\n")[1]
     assert (ws / "knowledge" / "README.md").exists()
     assert git(ws, "config", "--local", "user.email") == "pa@localhost"
     assert env.commits() == ["pa init: rules, settings and hooks"]
@@ -291,6 +298,125 @@ def test_memory_is_never_overwritten(env):
     after = snapshot(env.ws)
     for name in ("MEMORY.md", "knowledge/README.md", "knowledge/garden.md"):
         assert after[name] == mem[name]
+    assert git(env.ws, "show", "HEAD:MEMORY.md") == mem["MEMORY.md"].decode().strip()
+
+
+@pytest.mark.parametrize("args", [(), ("--update",)])
+@pytest.mark.parametrize("suffix", [b"## Topic index\n- Custom index", b""], ids=["index", "eof"])
+def test_upgrade_moves_only_open_tasks_once(env, args, suffix):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    memory = env.ws / "MEMORY.md"
+    tasks = env.ws / "private/tasks.md"
+    before = b"# Memory\r\n\r\n## About you\r\n- Tea.  \r\n\r\n## Custom\n```\nMy notes\n```\n"
+    section = "## Open tasks\r\n\r\n#42 Compare cafés.  \r\n### Later\n- Check prices.".encode()
+    if suffix:
+        section += b"\n\n"
+    original = before + section + suffix
+    git(env.ws, "init", "-q")
+    memory.write_text("## Open tasks\n")
+    git(env.ws, "add", "MEMORY.md")
+    git(env.ws, "commit", "-q", "-m", "Initial memory")
+    memory.write_bytes(original)
+    previous = git(env.ws, "hash-object", "MEMORY.md")
+    assert init(*args) == 0
+    assert tasks.read_bytes() == section
+    assert memory.read_bytes() == before + suffix
+    assert git(env.ws, "rev-parse", "HEAD~1:MEMORY.md") == previous
+    assert git(env.ws, "status", "--porcelain") == ""
+    files, commits = snapshot(env.ws), env.commits()
+    assert init(*args) == 0
+    assert snapshot(env.ws) == files and env.commits() == commits
+
+
+def test_upgrade_keeps_edits_when_both_files_exist(env, capsys):
+    env.write_profile()
+    assert init() == 0
+    memory = env.ws / "MEMORY.md"
+    tasks = env.ws / "private/tasks.md"
+    tasks.parent.mkdir(exist_ok=True)
+    tasks.write_text("- Check prices.\n")
+    memory.write_text("## Open tasks\n- Compare shops.\n")
+    files, commits = snapshot(env.ws), env.commits()
+    capsys.readouterr()
+    for args in (("--update",), ()):
+        assert init(*args) == 0
+        out = capsys.readouterr().out
+        assert "Open tasks" in out and "private/tasks.md" in out and "both" in out
+        assert snapshot(env.ws) == files and env.commits() == commits
+    memory.write_text("## About you\n")
+    assert init() == 0
+    assert tasks.read_text() == "- Check prices.\n"
+
+
+@pytest.mark.parametrize("text", ["## Open tasks\n- A\n## Open tasks\n- B\n",
+                                  "## Open tasks (edited)\n- A\n",
+                                  "```md\n## Open tasks\n- Example\n```\n"])
+def test_upgrade_leaves_ambiguous_sections_alone(env, capsys, text):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    memory = env.ws / "MEMORY.md"
+    memory.write_text(text)
+    assert init() == 0
+    assert "ambiguous Open tasks" in capsys.readouterr().out
+    assert memory.read_text() == text and not (env.ws / "private/tasks.md").exists()
+
+
+def test_upgrade_dry_run_only_describes_the_move(env, capsys):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    (env.ws / "MEMORY.md").write_text("## Open tasks\n- Check prices.\n")
+    for args in ((), ("--update",)):
+        assert init("--dry-run", *args) == 0
+        out = capsys.readouterr().out
+        assert "would move" in out and "private/tasks.md" in out and "Check prices" not in out
+        assert list(env.ws.iterdir()) == [env.ws / "MEMORY.md"]
+    assert env.t3_calls() == []
+
+
+def test_upgrade_rechecks_memory_after_writing_tasks(env, monkeypatch, capsys):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    memory = env.ws / "MEMORY.md"
+    tasks = env.ws / "private/tasks.md"
+    section = b"## Open tasks\n- Compare shops.\n"
+    memory.write_bytes(section)
+    edited = section + b"- Check prices.\n"
+    original_open = Path.open
+
+    def edit_before_read(path, mode="r", *args, **kwargs):
+        if path == memory and "r" in mode and tasks.exists():
+            monkeypatch.setattr(Path, "open", original_open)
+            memory.write_bytes(edited)
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", edit_before_read)
+    assert init("--update") == 0
+    assert tasks.read_bytes() == section
+    assert memory.read_bytes() == edited
+    assert "MEMORY.md changed" in capsys.readouterr().out
+
+
+def test_upgrade_does_not_replace_a_task_file_created_during_the_move(env, monkeypatch, capsys):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    memory = env.ws / "MEMORY.md"
+    tasks = env.ws / "private/tasks.md"
+    memory.write_text("## Open tasks\n- Compare shops.\n")
+    commit = setup._commit
+
+    def create_tasks(ws, paths, message):
+        result = commit(ws, paths, message)
+        if paths == ["MEMORY.md"]:
+            tasks.parent.mkdir()
+            tasks.write_text("- Check prices.\n")
+        return result
+
+    monkeypatch.setattr(setup, "_commit", create_tasks)
+    assert init("--update") == 0
+    assert tasks.read_text() == "- Check prices.\n"
+    assert memory.read_text() == "## Open tasks\n- Compare shops.\n"
+    assert "kept both" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("missing", [
@@ -559,6 +685,68 @@ def test_post_compact_restates_the_contract(env):
     assert "this thread is Ada" in out and "in Korean, at most 4 lines" in out
 
 
+def _run_memory_hook(env, event, payload):
+    settings = json.loads((env.ws / ".claude/settings.json").read_text())
+    entry, = settings["hooks"][event]
+    if event == "SessionStart":
+        assert entry["matcher"] == "compact"
+    hook, = entry["hooks"]
+    process = subprocess.run(["/bin/sh", "-c", hook["command"]], input=json.dumps(payload),
+                             env={**os.environ, "CLAUDE_PROJECT_DIR": str(env.ws)},
+                             text=True, capture_output=True, check=True)
+    assert process.stderr == ""
+    return process.stdout
+
+
+@pytest.mark.parametrize("role", ["front", "worker", "unknown"])
+def test_only_front_sees_open_tasks_and_size_warnings(env, role):
+    env.write_profile()
+    assert init("--no-thread") == 0
+    transcript = env.root / "session.jsonl"
+    if role != "unknown":
+        prompt = "PA-SETUP v1" if role == "front" else "Delegated by a parent.\nPA-TASK v1"
+        transcript.write_text("\n".join(json.dumps(o) for o in [
+            {"type": "user", "isMeta": True, "message": {"content": "meta"}},
+            {"type": "user", "message": {"content": [{"type": "text", "text": prompt}]}},
+        ]))
+    tasks = env.ws / "private/tasks.md"
+    tasks.parent.mkdir(exist_ok=True)
+    tasks.write_text("- Check prices.\n")
+    payload = {"transcript_path": str(transcript)}
+    out = _run_memory_hook(env, "SessionStart", payload)
+    assert ("Check prices" in out) == (role == "front")
+    (env.ws / "MEMORY.md").write_text("é" * 5001)
+    tasks.write_text("z" * 5002)
+    payload["tool_input"] = {"command": "wc -c MEMORY.md private/tasks.md"}
+    out = _run_memory_hook(env, "PostToolUse", payload)
+    if role == "front":
+        result = json.loads(out)["hookSpecificOutput"]
+        assert result["hookEventName"] == "PostToolUse"
+        note = result["additionalContext"]
+        assert "MEMORY.md" in note and "private/tasks.md" in note
+        assert "5,001" in note and "5,002" in note and "shorten" in note.lower()
+        assert "zzz" not in note
+    else:
+        assert out == ""
+
+
+def test_cap_counts_characters_only_for_named_files_and_ignores_bad_input(env):
+    env.write_profile()
+    assert init("--no-thread") == 0
+    transcript = env.root / "session.jsonl"
+    transcript.write_text(json.dumps({"type": "user", "message": {"content": "Hello"}}))
+    memory = env.ws / "MEMORY.md"
+    payload = {"transcript_path": str(transcript), "tool_input": {"file_path": str(memory)}}
+    memory.write_text("é" * 5000)
+    assert _run_memory_hook(env, "PostToolUse", payload) == ""
+    memory.write_text("é" * 5001)
+    assert "MEMORY.md" in _run_memory_hook(env, "PostToolUse", payload)
+    payload["tool_input"] = {"command": "pwd"}
+    assert _run_memory_hook(env, "PostToolUse", payload) == ""
+    for event in ("SessionStart", "PostToolUse"):
+        assert "MEMORY.md" not in _run_memory_hook(env, event, None)
+
+
 def test_memory_snapshot_commits_memory_only_when_changed(env):
     env.write_profile()
     assert init("--no-thread") == 0
@@ -567,14 +755,27 @@ def test_memory_snapshot_commits_memory_only_when_changed(env):
     with (env.ws / "MEMORY.md").open("a") as f:
         f.write("- Prefers short answers (said 2026-01-02).\n")
     (env.ws / "knowledge" / "garden.md").write_text("- Water on Fridays.\n")
+    (env.ws / "private").mkdir(exist_ok=True)
+    (env.ws / "private/tasks.md").write_text("- Check prices.\n")
     (env.ws / "scratch.txt").write_text("not memory\n")
     subprocess.run(["/bin/sh", str(hook)], **run)
     assert env.commits()[0] == "memory: snapshot"
-    assert "garden.md" in git(env.ws, "show", "--name-only", "--format=", "HEAD")
+    assert git(env.ws, "show", "--name-only", "--format=", "HEAD").splitlines() == [
+        "MEMORY.md", "knowledge/garden.md", "private/tasks.md"]
     assert "scratch.txt" not in git(env.ws, "ls-files")
     count = len(env.commits())
     subprocess.run(["/bin/sh", str(hook)], **run)
     assert len(env.commits()) == count
+    # The user can keep a task list without any topic notes.
+    git(env.ws, "rm", "-qr", "knowledge")
+    git(env.ws, "commit", "-qm", "Remove notes")
+    (env.ws / "private/tasks.md").write_text("## Open tasks\n")
+    subprocess.run(["/bin/sh", str(hook)], **run)
+    assert git(env.ws, "show", "HEAD:private/tasks.md") == "## Open tasks"
+    (env.ws / "knowledge").mkdir()
+    (env.ws / "private/tasks.md").write_text("- Compare desks.\n")
+    subprocess.run(["/bin/sh", str(hook)], **run)
+    assert git(env.ws, "show", "HEAD:private/tasks.md") == "- Compare desks."
     # Outside a git workspace it stays silent and succeeds.
     p = subprocess.run(["/bin/sh", str(hook)], env={**os.environ, "CLAUDE_PROJECT_DIR": str(env.root)},
                        capture_output=True, text=True)

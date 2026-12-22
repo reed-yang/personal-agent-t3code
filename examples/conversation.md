@@ -23,7 +23,8 @@ example.com and tell me which one to get.
 example.com. Expect the answer here in about 15 minutes.
 
 *(PA starts a child with `delegate_task`, the task beginning `PA-TASK v1`,
-adds it to `## Open tasks`, and ends its turn.)*
+adds a line to `private/tasks.md`, and ends its turn. The child gets the
+shopping criteria in its brief, not the list of open tasks.)*
 
 ---
 
@@ -44,9 +45,9 @@ warranty.
 - Desk C: $459, no better on height or warranty.
 Table with links: tap the report below.
 
-*(PA checked one claim from the child's result, removed the task from
-`## Open tasks`, and attached an `html_render` report. The child's lesson,
-"example.com shows prices only after choosing a size", went to
+*(PA read `private/tasks.md`, checked one claim from the child's result,
+deleted the finished task's line, and attached an `html_render` report. The
+child's lesson, "example.com shows prices only after choosing a size", went to
 `knowledge/shopping.md` with the date.)*
 
 ---

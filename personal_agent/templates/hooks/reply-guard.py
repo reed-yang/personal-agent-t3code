@@ -33,28 +33,9 @@ VERBATIM = re.compile(r"```.*?```|`[^`\n]*`|https?://\S+|\S*/\S+", re.S)
 MIN_LATIN = 40
 
 
-def first_prompt(transcript):
-    """The first real user message of the session ("" if unreadable)."""
-    try:
-        with open(transcript, encoding="utf-8") as f:
-            for i, line in enumerate(f):
-                if i > 400:
-                    break
-                o = json.loads(line)
-                if o.get("type") != "user" or o.get("isMeta"):
-                    continue
-                content = (o.get("message") or {}).get("content")
-                if isinstance(content, list):
-                    content = " ".join(x.get("text", "") for x in content
-                                       if isinstance(x, dict) and x.get("type") == "text")
-                if isinstance(content, str) and content.strip():
-                    return content
-    except (OSError, ValueError, TypeError):
-        pass
-    return ""
-
-
 def main():
+    from pa_role import role
+
     if SCRIPT is None:
         return 0
     data = json.load(sys.stdin)
@@ -62,8 +43,7 @@ def main():
     prose = VERBATIM.sub(" ", reply)
     script = len(re.findall(SCRIPT, prose))
     latin = len(LATIN.findall(prose))
-    # T3 can put a provenance note before a delegated task, so look past the first line.
-    worker = "PA-TASK" in first_prompt(data.get("transcript_path") or "")[:2000]
+    worker = role(data.get("transcript_path") or "") == "worker"
     retry = bool(data.get("stop_hook_active"))
     block = script == 0 and latin >= MIN_LATIN and not worker and not retry
     try:

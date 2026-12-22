@@ -76,12 +76,13 @@ threads, and anything that must survive a context compaction lives on disk.
 
 ## Memory you can read
 
-What the agent knows about you is a Markdown file: facts you told it, standing
-instructions, open tasks, and an index of topic files. Each topic file records
-what it learned about your machine, for example which mail account syncs where,
-how to sign in to a site, and which route failed and why, with the date it was
-checked. The memory is loaded on every turn and committed to git after every
-turn. You can ask what it remembers and where each item came from, correct it,
+Every session in the Inbox workspace, including a worker's, loads `MEMORY.md`:
+facts you told the agent, standing instructions and an index of topic files.
+The front model keeps open tasks separately in `private/tasks.md` so a worker
+need not see unrelated tasks. Topic files record what the agent learned about
+your machine, such as which mail account syncs where, what failed and why, and
+when it checked. Claude Code commits memory changes to git after each turn.
+You can ask what the agent remembers and where each item came from, correct it,
 or tell it to forget something, all in chat. Only your own words set
 preferences; what a background agent reports is recorded as evidence about
 routes, not as a fact about you. Nothing sits in an opaque vector store, and
