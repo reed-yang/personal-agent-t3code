@@ -4,10 +4,13 @@
 
 Alpha. Tested with T3 Code 0.1.16.
 
-To upgrade, install the new version, then run `pa init --update`. The new Inbox
-rules are required: the old ones call `pa relay answer` without naming the
-question, and that is now an error. If you copied `pa-ask.ts` into your T3
-workflows folder, copy it again.
+To upgrade, run `uv tool upgrade personal-agent-t3code`, then `pa init --update`.
+The new Inbox rules are required: the old ones call `pa relay answer` without
+naming the question, and that is now an error. If you copied `pa-ask.ts` into
+your T3 workflows folder, copy it again.
+
+To go back, install 0.1.0 again and run its `pa init --update`. The 0.1 rules do
+not read `private/tasks.md`, so move its section back into `MEMORY.md`.
 
 ### Changed
 

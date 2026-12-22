@@ -269,7 +269,7 @@ def _improve(p):
             sp.add_argument("--reviewed", required=True, help="full reviewed candidate commit ID")
     run = sub.add_parser("run", help="run the active revision with one JSON input")
     run.add_argument("name")
-    run.add_argument("--input", required=True)
+    run.add_argument("--input", required=True, help="the JSON value itself, not a file path")
 
     def invoke(args):
         try:
