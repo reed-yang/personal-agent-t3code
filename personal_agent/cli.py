@@ -281,7 +281,7 @@ def _brief(p):
     def run(args):
         import datetime
         from pathlib import Path
-        from . import brief, paths, relay
+        from . import brief, improve, paths, relay
         from .t3cli import Client, T3CliError
         now = datetime.datetime.now().astimezone()
         state_dir = Path(args.state_dir) if args.state_dir else paths.state_dir()
@@ -308,6 +308,11 @@ def _brief(p):
                 errors["workflow-list"] = str(e)[:300]
         b = brief.build(sweep_latest, threads, projects or [], runs,
                         relay.status(relay.Ledger(state_dir))["open"], now=now)
+        try:
+            if proposal := improve.suggestion(state_dir):
+                b["improvement"] = proposal
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            errors["improvement"] = "Could not read the private improvement history"
         b["health"] += [{"id": f"brief-input-failed:{k}", "severity": "medium", "summary": f"{k}: {v}"}
                         for k, v in sorted(errors.items())]
         path = state_dir / "brief" / f"brief-{now.strftime('%Y%m%d-%H%M')}.html"

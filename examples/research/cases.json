@@ -1,0 +1,38 @@
+[
+  {
+    "name": "same-blog-text",
+    "input": [{"ref": "blog-a@1", "status": "recaptured"}],
+    "expected": {"review": [], "unverified": []}
+  },
+  {
+    "name": "revised-paper",
+    "input": [{"ref": "paper-a@2", "status": "changed"}],
+    "expected": {"review": ["paper-a@2"], "unverified": []}
+  },
+  {
+    "name": "unavailable-paper",
+    "input": [{"ref": "paper-b@1", "status": "unavailable"}],
+    "expected": {"review": [], "unverified": ["paper-b@1"]}
+  },
+  {
+    "name": "unchanged",
+    "input": [{"ref": "paper-a@3", "status": "unchanged"}],
+    "expected": {"review": [], "unverified": []}
+  },
+  {
+    "name": "unknown-status",
+    "input": [{"ref": "blog-a@1", "status": "pending"}, {"ref": "paper-a@1"}],
+    "expected": {"review": [], "unverified": ["blog-a@1", "paper-a@1"]}
+  },
+  {
+    "name": "mixed-draft",
+    "input": [
+      {"ref": "paper-a@1", "status": "changed"},
+      {"ref": "paper-a@2", "status": "unchanged"},
+      {"ref": "blog-a@1", "status": "recaptured"},
+      {"ref": "blog-b@1", "status": "unavailable"},
+      {"ref": "blog-c@2", "status": "changed"}
+    ],
+    "expected": {"review": ["paper-a@1", "blog-c@2"], "unverified": ["blog-b@1"]}
+  }
+]

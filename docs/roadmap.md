@@ -64,11 +64,11 @@ classified alerts in the conversation, with allow and deny lists by app;
 notification bodies never leave the Mac. Done when it is opt-in and reports
 what it could not read.
 
-**Self-improvement through chat.** Ask for a change in the conversation; the
-agent sends a coding agent to its source, which edits, runs the tests and
-reinstalls, with one commit per change. Later, the agent proposes changes from
-the failures and corrections it has recorded. Done when a change requested in
-chat lands as a reviewed commit and can be reverted in chat.
+**Self-improvement through chat.** [Private tool changes](improve.md) support
+a local replay and rollback exercise. Next, verify that a fresh Inbox can
+dispatch a change, explain which revision passed, use it in a later task and
+undo just that change from chat. Keep unattended code execution disabled
+until a worker can be isolated from the verifier, active selection and grants.
 
 **More providers and channels.** Memory and compaction hooks for front models
 other than Claude Code, and decision cards inside the main conversation,

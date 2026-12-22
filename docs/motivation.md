@@ -112,14 +112,12 @@ closed. Review and merge decisions come back to the same conversation.
 
 ## It improves itself through chat
 
-The agent's rules and code live in git. When you want it to work differently,
-you say so in the conversation. It sends a coding agent to its own source,
-which makes the change, runs the tests and reinstalls. Every change is a commit
-you can review or revert. The next step is for the agent to propose these
-changes itself, from the failures and corrections it has recorded. This loop
-runs in the deployment this project grew from and is coming to the public
-release; in v0.1 the rules are rendered from your profile, and your
-preferences change in chat through memory.
+When you ask for a lasting preference, the Inbox can save it directly. When
+a private tool makes a mistake, a coding agent can work on a separate copy.
+You can check whether it fixes the mistake without breaking earlier examples
+and switch back if needed. The [first implementation](improve.md) supports
+single-file Python tools. Changes to PA itself follow the regular release
+process.
 
 ## The direction
 

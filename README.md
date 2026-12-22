@@ -82,14 +82,11 @@ You continue, revise or stop, or set a standing budget within which the agent
 decides. *Coming: it runs in the deployment this project grew from and is being
 generalized for release.*
 
-**Self-improvement through chat.** The agent's rules and code are files in git.
-Ask it to work differently and it sends a coding agent to make the change, run
-the tests and reinstall; every change is a commit you can review or revert.
-Later, it proposes such changes itself from the failures and corrections it has
-recorded. *In v0.1, the agent changes its own profile and standing rules when
-you ask, re-renders them with `pa init --update` and tells you what changed.
-Coming: code changes through a coding agent, which already run in the
-deployment this project grew from.*
+**Self-improvement through chat.** The Inbox remembers preferences and can
+record a defect in a private tool. The experimental [`pa improve` commands](docs/improve.md)
+prepare an isolated Git worktree, compare a reviewed script with the active
+version on the same offline cases and let you undo a switch. Try the synthetic
+research citation example first. Scripts run with your local permissions.
 
 **Daily brief, health checks and decision cards.** Each morning a brief lists
 what ran, what failed, what is waiting for you and the state of the system. A
@@ -196,9 +193,8 @@ brief, `pa doctor`, routes, the project cache, and the `pa-ask` and
   on a second machine that reports when the Mac goes down.
 - Notification forwarding: important macOS notifications and dialogs as
   classified alerts in the conversation.
-- Self-improvement through chat: the agent changes its own rules and code
-  through a coding agent, with tests and a commit per change, and proposes
-  changes from its recorded failures.
+- Self-improvement: exercise the private tool review and rollback path
+  through a live Inbox before enabling autonomous code changes.
 - More providers and channels: memory and compaction hooks for providers
   other than Claude Code, and decision cards inside the main conversation.
 

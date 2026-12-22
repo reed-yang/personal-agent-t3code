@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from . import cli, setup  # noqa: F401  (register subcommands)
+from . import cli, improve, setup  # noqa: F401  (register subcommands)
 from .registry import COMMANDS
 
 

@@ -192,6 +192,7 @@ def test_rules_render_every_module_and_autonomy_level_cleanly():
             assert ("## The daily brief" in rules) == ("brief = true" in modules)
             assert ("Ask the\nowner first" in rules) == (level == "ask")
             assert "- Be brief." in rules
+            assert "pa improve record" in rules and "pa improve status" in rules
 
 
 # --- pa init -------------------------------------------------------------------

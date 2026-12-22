@@ -25,7 +25,7 @@ def test_help_lists_the_commands(capsys):
         main(["--help"])
     assert e.value.code == 0
     text = capsys.readouterr().out
-    for name in ("doctor", "routes", "relay", "projects", "sweep", "brief"):
+    for name in ("doctor", "routes", "relay", "projects", "sweep", "brief", "improve"):
         assert name in text
 
 
@@ -119,6 +119,7 @@ def test_sweep_with_workflows_off_reads_no_workflows(monkeypatch, capsys):
 def test_brief_writes_html_and_reports_missing_inputs(capsys):
     assert main(["brief", "--json", "--due", "08:00"]) == 0
     b = out_json(capsys)
+    assert "improvement" not in b
     assert {h["id"] for h in b["health"]} == {"brief-input-failed:projects", "brief-input-failed:workflow-list"}
     assert b["html"].startswith(str(paths.state_dir() / "brief"))
     assert "<h1>Daily brief</h1>" in open(b["html"]).read()

@@ -73,6 +73,7 @@ subcommands are the parts that must be exact, so they are code, not prompts:
 | Command | Purpose |
 |---|---|
 | `pa init` | Create the profile and Inbox workspace, register the project, start the Inbox thread |
+| [`pa improve`](improve.md) | Record private tool defects, replay offline cases and select or undo a reviewed version |
 | `pa doctor` | Read-only check of a T3 server: CLI and server versions, environment descriptor, Labs settings and provider instance names |
 | `pa relay present\|answer\|status\|reconcile` | Show decisions in the Inbox, deduplicate replies and settle decisions that closed in T3 |
 | `pa relay cards` | Confirmation cards: show each open decision as a tappable card and relay the tap |

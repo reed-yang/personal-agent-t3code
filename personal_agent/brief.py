@@ -81,6 +81,9 @@ def render_html(b: dict) -> str:
         return "<ul>" + "".join(f"<li>{fmt(r)}</li>" for r in rows) + "</ul>" if rows else "<p class=m>none</p>"
 
     t, w = b["threads"], b["workflows"]
+    suggestion = ""
+    if change := b.get("improvement"):
+        suggestion = f"<h2>Suggested improvement</h2><p>{e(change['name'])} — {e(change['expected'])}</p>"
     link = lambda r: (f"<a href='{e(r['link'])}'>{e(r['title'] or '')}</a>" if r.get("link")  # noqa: E731
                       else e(r.get("title") or "")) + f" <span class=m>{e(r.get('project') or '')}</span>"
     return f"""<!doctype html><html><head><meta charset="utf-8">
@@ -105,4 +108,5 @@ h1{{font-size:18px;margin:0 0 4px}} h2{{font-size:15px;margin:16px 0 4px;border-
 <h2>Health</h2>
 {items(b['health'], lambda f: f"<span class={'bad' if f['severity'] == 'high' else 'm'}>[{e(f['severity'])}]</span> {e(f['summary'])}")}
 <div class=m>swept {e(local(b.get('sweptAt')))}</div>
+{suggestion}
 </body></html>"""
