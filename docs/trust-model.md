@@ -39,11 +39,17 @@ server through the `t3` CLI and, for card cleanup, a loopback WebSocket.
 
 | Enforced by code | Instruction to the model |
 |---|---|
-| A workflow decision is answered at most once, only for the current report version, and only before its deadline | When to ask you and when to act |
-| Only a message T3 recorded as typed by a person in the web or mobile app, or a tap relayed from the card thread, can answer a decision | Never put passwords, tokens or codes in memory or chat |
-| Timeouts, withdrawals and duplicate answers authorize nothing | Children never push, publish, send, pay, book or delete outside their scratch area |
+| The relay checks the deadline, rejects superseded versions and uses a stable signal ID per decision | When to ask you and when to act |
+| The CLI checks the source labels the caller supplies. Card replies come from the configured card thread | Never put passwords, tokens or codes in memory or chat |
+| The relay distinguishes an observed choice from a timeout or withdrawal | Children never push, publish, send, pay, book or delete outside their scratch area |
 | `pa` jobs send nothing until the Inbox thread ID is recorded | Reply length and language |
 | The card RPC accepts only a loopback server and a one-minute session | Only your own words set preferences |
+
+The Inbox model reports the message labels and the card model reports taps.
+The relay cannot independently verify who replied. A workflow can also record
+a default choice when nobody answers. For actions such as payments or
+publishing, require independent approval in the service that performs the
+action. Never treat a default or a model's report as proof of consent.
 
 Cards and rules are not a sandbox. A model that ignores its rules still has
 the access described above. Technical limits on spending and outward actions

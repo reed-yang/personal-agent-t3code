@@ -13,7 +13,7 @@ Next says what "done" means.
 | Memory | `MEMORY.md` and `knowledge/` in a git workspace, committed after every turn; view, correct and forget in chat; attribution by source |
 | Claude Code hooks | Memory snapshot, post-compaction reminder, reply-language check; trimmed fixed context |
 | `pa init` | Profile, workspace, T3 project and Inbox thread in one command; re-render with `--update` |
-| Checkpoint relay | Exactly-once answers to workflow decisions: ledger by report version, human-only sources, deadlines, confirmed signals |
+| Checkpoint relay | Ledger by report version, checks on reported source labels and deadlines, deduplicated signals and confirmation in T3 |
 | Confirmation cards | Open decisions as tappable cards in a Plan-mode card thread |
 | Health sweep | Every five minutes, no model: failed reads, missed runs, stalled or diverged workflows, overdue decisions, repeated thread failures |
 | Daily brief | Overnight work, failures, open decisions and health, as a phone-width report |

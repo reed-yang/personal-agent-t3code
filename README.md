@@ -95,8 +95,9 @@ deployment this project grew from.*
 what ran, what failed, what is waiting for you and the state of the system. A
 health sweep runs every five minutes without a model and reports missed
 schedules, stalled runs and overdue decisions. When a workflow needs your
-decision, it arrives as a card; each answer counts exactly once, and a late or
-duplicate answer authorizes nothing. *In v0.1, as opt-in modules.*
+decision, it arrives as a card. The relay checks deadlines and filters
+duplicate replies. It relies on the model to report your choice. See the
+[trust model](docs/trust-model.md). *In v0.1, as opt-in modules.*
 
 ## Quick start
 

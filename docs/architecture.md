@@ -74,7 +74,7 @@ subcommands are the parts that must be exact, so they are code, not prompts:
 |---|---|
 | `pa init` | Create the profile and Inbox workspace, register the project, start the Inbox thread |
 | `pa doctor` | Read-only check of a T3 server: CLI and server versions, environment descriptor, Labs settings and provider instance names |
-| `pa relay present\|answer\|status\|reconcile` | Checkpoint ledger: show a workflow decision in the Inbox, relay one human answer exactly once, and settle decisions that closed in T3 |
+| `pa relay present\|answer\|status\|reconcile` | Show decisions in the Inbox, deduplicate replies and settle decisions that closed in T3 |
 | `pa relay cards` | Confirmation cards: show each open decision as a tappable card and relay the tap |
 | `pa sweep` | Health sweep of the local T3 server |
 | `pa brief` | The daily brief |
@@ -137,18 +137,22 @@ the Inbox and opens a T3 `ask`. The record carries the run ID, the wait name,
 a report version, the choices, a recommendation and a deadline. `pa relay`
 keeps a SQLite ledger keyed by run, wait and report version: one decision is
 presented at a time, later ones queue, and older versions are superseded.
+The relay skips expired questions and rejects older reports that arrive
+out of order. The sweep clears unanswered asks when their runs end.
 When you reply in the Inbox, the front model maps your words to one allowed
 choice (or asks which one you meant) and calls `pa relay answer`, which:
 
-- accepts only a message that T3 recorded as typed by a person in the web or
-  mobile client, never one sent by an agent, the CLI or MCP;
+- checks the source labels supplied by the Inbox model (`user` and either
+  `web` or `mobile`);
 - refuses an answer after the deadline or for a superseded version;
 - signals the workflow once, with the ID `<run>:<wait>:v<version>`, and
   confirms with `t3 workflow show`, because a signal can be accepted without
   reaching its wait.
 
-The workflow checks the deadline again on its side. A timeout, a withdrawal or
-a vanished question never counts as an answer.
+The workflow checks the deadline again. The `pa-ask` workflow can record
+a default on timeout or withdrawal. Consumers must check `source` before
+interpreting `choice`. The relay relies on model reports for both message
+labels and card taps. See the [trust model](trust-model.md).
 
 **Confirmation cards** (optional, `[modules] cards`). A second thread, the card
 thread, runs in Plan mode, where the agent can ask a blocking question
