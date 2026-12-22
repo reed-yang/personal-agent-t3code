@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
-from .paths import write_atomic
+from .paths import read_json, write_atomic
 from .t3cli import T3CliError
 
 WAITING_KINDS = {"ask", "wait", "sleep", "queue"}
@@ -34,13 +34,6 @@ def _parse(text: str | None) -> dt.datetime | None:
 
 def _iso(t: dt.datetime) -> str:
     return t.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def _read_json(path: Path, default):
-    try:
-        return json.loads(path.read_text())
-    except FileNotFoundError:
-        return default
 
 
 def _read_jsonl(path: Path) -> list[dict]:
@@ -278,10 +271,10 @@ def run_once(cli, *, state_dir: Path, config_dir: Path, now: dt.datetime, alerts
     sweep_dir.mkdir(parents=True, exist_ok=True)
     with open(sweep_dir / "lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        previous = _read_json(sweep_dir / "state.json", {})
+        previous = read_json(sweep_dir / "state.json", {})
         count = previous.get("sweepCount", 0) + 1
         threads = (count - 1) % max(threads_every, 1) == 0
-        projects = _read_json(Path(config_dir) / "projects.json", None)
+        projects = read_json(Path(config_dir) / "projects.json", None)
         # A report-only sweep must not settle checkpoints: it could not tell the Inbox about the
         # next one that settling presents.
         notify = alerts and send is not None
@@ -291,15 +284,15 @@ def run_once(cli, *, state_dir: Path, config_dir: Path, now: dt.datetime, alerts
         if projects is None:
             raw["errors"]["projects"] = "no projects.json; run `pa projects set`"
         raw["at"] = _iso(now)
-        expected = _read_json(Path(config_dir) / "expected-runs.json", [])
+        expected = read_json(Path(config_dir) / "expected-runs.json", [])
         receipts = {e["id"]: _read_jsonl(Path(state_dir) / "receipts" / f"{e['id']}.jsonl")
                     for e in expected}
-        settings = _read_json(Path(config_dir) / "sweep.json", {})
+        settings = read_json(Path(config_dir) / "sweep.json", {})
         findings, state = evaluate(raw, previous, expected, receipts, now=now,
                                    stall_minutes=settings.get("stallMinutes", {"default": 120}))
         state["sweepCount"] = count
         record = None
-        if alerts and send is not None:
+        if notify:
             record, state = alert(findings, state, now=now, send=send)
             if record is not None:
                 with open(Path(state_dir) / "alerts.jsonl", "a") as f:

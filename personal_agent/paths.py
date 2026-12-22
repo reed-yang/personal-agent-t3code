@@ -30,23 +30,23 @@ def routes_log() -> Path:
     return state_dir() / "routes.log.jsonl"
 
 
-def _read_json(path: Path):
+def read_json(path: Path, default=None):
     try:
         return json.loads(path.read_text())
     except FileNotFoundError:
-        return None
+        return default
 
 
 def inbox() -> dict | None:
     """{"projectId", "threadId", "workspaceRoot"} of the pinned Inbox thread; None before it
     is recorded, which keeps every job from sending anything."""
-    return _read_json(config_dir() / "inbox.json")
+    return read_json(config_dir() / "inbox.json")
 
 
 def cards() -> dict | None:
     """{"projectId", "threadId", "environmentId", "workspaceRoot"} of the confirmation card
     thread; None turns cards off."""
-    return _read_json(config_dir() / "cards.json")
+    return read_json(config_dir() / "cards.json")
 
 
 def card_link(conf: dict) -> str:
@@ -55,11 +55,13 @@ def card_link(conf: dict) -> str:
 
 def projects() -> list[dict] | None:
     """[{"id", "title", "workspaceRoot"}] from `pa projects set`; None before the first set."""
-    return _read_json(config_dir() / "projects.json")
+    return read_json(config_dir() / "projects.json")
 
 
-def write_atomic(path: Path, text: str) -> None:
+def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text)
+    if mode is not None:
+        tmp.chmod(mode)
     os.replace(tmp, path)

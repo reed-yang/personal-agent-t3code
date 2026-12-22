@@ -211,6 +211,7 @@ linked hosts are on the [roadmap](roadmap.md).
 |---|---|
 | `pa init` cannot find `t3` | Set `[t3] bin` in the profile, or `T3_BIN`, to the full path |
 | `pa init` reports a profile error | It names the key; see [configuration.md](configuration.md) |
+| `pa init` reports a `t3 thread show` error | The recorded Inbox stays in place. Check server access before retrying. |
 | The phone does not show the Mac | Run `t3 status`; re-run `t3 pair`; confirm the phone can reach the Mac's network or tailnet |
 | `t3` commands fail with HTTP 401 | Compare `t3 --version` with the running server's version in `pa doctor`; a newer CLI talking to an older server can fail this way |
 | No memory commits | The hooks need Claude Code as the front model; run `pa init` again to restore the hooks and the workspace's git identity |

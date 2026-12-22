@@ -8,10 +8,10 @@ they are, so other modules can read their own sections.
 import copy
 import os
 import re
-import shutil
 import tomllib
 from pathlib import Path
 
+from . import t3cli
 from .paths import config_dir
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -160,11 +160,7 @@ def _validate(prof: dict, source: str) -> None:
 
 def t3_bin(prof: dict) -> str:
     """The profile's `[t3] bin`, else `$T3_BIN`, else `t3` on PATH, else `~/.local/bin/t3`."""
-    if prof["t3"]["bin"]:
-        return prof["t3"]["bin"]
-    if os.environ.get("T3_BIN"):
-        return os.environ["T3_BIN"]
-    return shutil.which("t3") or str(Path.home() / ".local" / "bin" / "t3")
+    return prof["t3"]["bin"] or t3cli.t3_bin()
 
 
 def t3_home(prof: dict) -> Path:

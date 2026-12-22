@@ -6,8 +6,9 @@ appends a record to the change log (`$PA_STATE_DIR/routes.log.jsonl` by default)
 There is no automatic fallback between routes.
 """
 import json
-import os
 from pathlib import Path
+
+from .paths import read_json, write_atomic
 
 # "chores": scheduled chore workflows; "reporting": report and checkpoint threads.
 ROLES = ("chores", "reporting")
@@ -15,10 +16,7 @@ ROUTE_KEYS = ("host", "instanceId", "model", "options", "caps")
 
 
 def load(path: Path) -> dict:
-    path = Path(path)
-    if not path.exists():
-        return {"version": 1, "roles": {}}
-    return json.loads(path.read_text())
+    return read_json(Path(path), {"version": 1, "roles": {}})
 
 
 def validate(registry: dict, instances_by_host: dict[str, list[str]]) -> list[str]:
@@ -37,13 +35,6 @@ def validate(registry: dict, instances_by_host: dict[str, list[str]]) -> list[st
     return problems
 
 
-def _write_atomic(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
-    os.replace(tmp, path)
-
-
 def set_role(path: Path, role: str, route: dict, *, instances_by_host: dict[str, list[str]],
              log_path: Path, now: str) -> dict:
     if role not in ROLES:
@@ -55,7 +46,7 @@ def set_role(path: Path, role: str, route: dict, *, instances_by_host: dict[str,
     registry = load(path)
     before = registry.setdefault("roles", {}).get(role)
     registry["roles"][role] = route
-    _write_atomic(Path(path), registry)
+    write_atomic(Path(path), json.dumps(registry, indent=2, sort_keys=True) + "\n")
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "a") as f:
         f.write(json.dumps({"at": now, "role": role, "before": before, "after": route}) + "\n")

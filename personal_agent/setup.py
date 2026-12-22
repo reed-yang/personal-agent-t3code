@@ -35,7 +35,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 from . import profile as profiles
-from .paths import config_dir, state_dir
+from .paths import config_dir, read_json, state_dir, write_atomic
 from .registry import command
 
 PACKAGE = Path(__file__).resolve().parent
@@ -240,24 +240,6 @@ def _tail(text: str, n: int = 400) -> str:
     return text if len(text) <= n else "..." + text[-n:]
 
 
-def _write(path: Path, text: str, mode: int | None = None) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(text)
-    if mode is not None:
-        tmp.chmod(mode)
-    os.replace(tmp, path)
-
-
-def _read_json(path: Path):
-    try:
-        return json.loads(path.read_text())
-    except FileNotFoundError:
-        return None
-    except ValueError as e:
-        raise SetupError(f"{path} is not valid JSON ({e}); fix or remove it") from None
-
-
 # --- git workspace -----------------------------------------------------------
 
 def _git(ws: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -316,22 +298,19 @@ def sync_workspace(ws: Path, managed: dict, create_only: dict, out: Out, message
         if not out.dry:
             _commit(ws, names, "Keep local edits before pa init re-renders them")
 
-    for rel, (text, mode) in managed.items():
-        path = ws / rel
-        old = path.read_text() if path.exists() else None
-        if old == text and (mode is None or path.stat().st_mode & 0o777 == mode):
-            continue
-        out.step("create" if old is None else "update", str(path))
-        if not out.dry:
-            _write(path, text, mode)
-    for rel, (text, mode) in create_only.items():
+    for rel, (text, mode) in (managed | create_only).items():
         path = ws / rel
         if path.exists():
-            out.step("keep", f"{path} (never overwritten)")
-            continue
-        out.step("create", str(path))
+            if rel in create_only:
+                out.step("keep", f"{path} (never overwritten)")
+                continue
+            if path.read_text() == text and (mode is None or path.stat().st_mode & 0o777 == mode):
+                continue
+            out.step("update", str(path))
+        else:
+            out.step("create", str(path))
         if not out.dry:
-            _write(path, text, mode)
+            write_atomic(path, text, mode)
 
     if out.dry:
         out.step("commit", f"the changes in {ws}")
@@ -387,10 +366,11 @@ def _thread_exists(prof: dict, thread_id: str) -> bool:
     p = _t3(prof, ["thread", "show"], ["--messages", "0", "--json", thread_id], timeout=60)
     if p.returncode == 0:
         return True
-    text = p.stdout + p.stderr
-    if "No running T3 Code server" in text or "Could not reach" in text:
-        raise SetupError(_tail(text))
-    return False
+    text = (p.stderr or p.stdout).strip()
+    # Only a known missing thread permits creating another Inbox.
+    if text == "The thread was not found." or text.startswith(f"Thread {thread_id} is no longer available."):
+        return False
+    raise SetupError(f"t3 thread show: {_tail(text)}")
 
 
 def _parse_json_output(stdout: str) -> dict:
@@ -417,12 +397,16 @@ def ensure_thread(prof: dict, out: Out, *, ws: Path, title: str, message: str, m
                   record: Path, no_thread: bool, extra: dict | None = None) -> dict | None:
     """The recorded thread of `ws` if it still exists, else a new one (recorded in `record`).
     In a dry run, a thread that would be started is returned as {"threadId": None}."""
+    try:
+        known = read_json(record)
+    except ValueError as e:
+        raise SetupError(f"{record} is not valid JSON ({e}); fix or remove it") from None
+    if known and (not known.get("threadId") or known.get("workspaceRoot") != str(ws)):
+        known = None
     if no_thread:
         out.step("skip", f"starting \"{title}\" (--no-thread)")
-        known = _read_json(record)
-        return known if known and known.get("workspaceRoot") == str(ws) else None
-    known = _read_json(record)
-    if known and known.get("threadId") and known.get("workspaceRoot") == str(ws):
+        return known
+    if known:
         if out.dry:
             out.step("check", f"that thread {known['threadId']} ({record.name}) still exists, "
                               "else start a new one")
@@ -433,7 +417,7 @@ def ensure_thread(prof: dict, out: Out, *, ws: Path, title: str, message: str, m
             missing = {k: v for k, v in (extra or {}).items() if v is not None and not known.get(k)}
             if missing:
                 known = {**known, **missing}
-                _write(record, json.dumps(known, indent=2) + "\n")
+                write_atomic(record, json.dumps(known, indent=2) + "\n")
                 out.step("update", f"{record} ({', '.join(missing)})")
             return known
         out.step("note", f"thread {known['threadId']} from {record.name} no longer exists")
@@ -451,7 +435,7 @@ def ensure_thread(prof: dict, out: Out, *, ws: Path, title: str, message: str, m
         raise SetupError(f"t3 thread start printed no threadId/projectId: {_tail(p.stdout)}")
     entry = {"projectId": data["projectId"], "threadId": data["threadId"], "workspaceRoot": str(ws),
              **(extra or {})}
-    _write(record, json.dumps(entry, indent=2) + "\n")
+    write_atomic(record, json.dumps(entry, indent=2) + "\n")
     out.step("write", f"{record} (thread {data['threadId']})")
     return entry
 
@@ -546,7 +530,7 @@ def launch_agents(prof: dict, out: Out, ready: dict) -> None:
             continue
         if changed:
             (state_dir() / "logs").mkdir(parents=True, exist_ok=True)
-            _write(plist, text)
+            write_atomic(plist, text)
         if changed or _launchctl("print", f"{domain}/{label}").returncode != 0:
             _launchctl("bootout", f"{domain}/{label}")
             p = _launchctl("bootstrap", domain, str(plist))
@@ -593,7 +577,7 @@ def _run(args, out: Out) -> int:
             raise SetupError(f"no profile at {path}; run `pa init` first")
         out.step("create", f"{path} (from the example)")
         if not out.dry:
-            _write(path, profiles.example_text())
+            write_atomic(path, profiles.example_text())
         if not args.yes:
             again = f"pa init --profile {shlex.quote(str(path))}" if args.profile else "pa init"
             print(f"{'Would stop here: review' if out.dry else 'Review'} {path} (name, language, "

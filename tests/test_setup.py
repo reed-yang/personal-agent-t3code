@@ -45,6 +45,9 @@ elif cmd == ["thread", "start"]:
     print(json.dumps({"threadId": tid, "projectId": "00000000-0000-4000-8000-0000000000aa",
                       "runId": "00000000-0000-4000-8000-0000000000bb"}))
 elif cmd == ["thread", "show"]:
+    if os.environ.get("FAKE_SHOW_ERROR"):
+        print(os.environ["FAKE_SHOW_ERROR"], file=sys.stderr)
+        sys.exit(1)
     if args[-1] not in state["threads"]:
         print("The thread was not found.", file=sys.stderr)
         sys.exit(1)
@@ -289,8 +292,13 @@ def test_memory_is_never_overwritten(env):
         assert after[name] == mem[name]
 
 
-def test_existing_thread_is_kept_and_a_missing_one_replaced(env):
+@pytest.mark.parametrize("missing", [
+    "The thread was not found.",
+    "Thread 00000000-0000-4000-8000-000000000999 is no longer available. Thread ids belong to one environment.",
+])
+def test_missing_thread_is_replaced(env, monkeypatch, missing):
     env.write_profile()
+    monkeypatch.setenv("FAKE_SHOW_ERROR", missing)
     env.config.mkdir(parents=True, exist_ok=True)
     (env.config / "inbox.json").write_text(json.dumps({
         "projectId": "p", "threadId": "00000000-0000-4000-8000-000000000999",
@@ -300,6 +308,18 @@ def test_existing_thread_is_kept_and_a_missing_one_replaced(env):
     assert [c[:2] for c in calls] == [["project", "add"], ["thread", "show"], ["thread", "start"]]
     assert json.loads((env.config / "inbox.json").read_text())["threadId"] \
         == "00000000-0000-4000-8000-000000000001"
+
+
+def test_failed_thread_lookup_does_not_replace_the_inbox(env, monkeypatch, capsys):
+    env.write_profile()
+    assert init() == 0
+    record = env.config / "inbox.json"
+    before = record.read_bytes()
+    monkeypatch.setenv("FAKE_SHOW_ERROR", "Could not read server state")
+    assert init() == 1
+    assert "Could not read server state" in capsys.readouterr().err
+    assert record.read_bytes() == before
+    assert len([c for c in env.t3_calls() if c[:2] == ["thread", "start"]]) == 1
 
 
 def test_no_thread_starts_nothing(env, capsys):
