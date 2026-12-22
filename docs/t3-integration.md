@@ -107,13 +107,15 @@ reach the Mac directly over your network or tailnet after pairing.
 
 ## The one internal interface
 
-Card cleanup uses T3's local WebSocket orchestration RPC, which is not a
-documented interface. When a decision is settled elsewhere (you typed the
+The card job uses T3's local WebSocket orchestration RPC, which is not a
+documented interface, for two things. Before it sends a card, it puts the card
+thread in Plan mode: T3's apps no longer have a switch for it, and a message
+typed in that thread turns it off. And when a decision is settled elsewhere (you typed the
 answer in the Inbox, or it expired) while its card is still waiting in the card
 thread, `pa relay cards` dismisses the card's pending question, or answers it
 with "handled elsewhere", so the next card can appear.
 
-To do that it:
+For both it:
 
 1. reads the running server's port from `<T3 home>/userdata/server-runtime.json`
    and refuses anything but a loopback address;
@@ -125,7 +127,7 @@ To do that it:
 
 If a T3 update changes this interface, the card job reports an error and the
 next card waits; answering in the Inbox keeps working. A documented command to
-answer or dismiss a pending question would remove this dependency.
+set Plan mode and to dismiss a pending question would remove this dependency.
 
 `pa doctor` reads `workflowsEnabled`, `continueThreadsAfterServerUpdate` and
 provider instance names, never provider configuration. Before T3 0.1.16,

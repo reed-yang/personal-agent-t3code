@@ -22,7 +22,7 @@ class CardThread:
 
     def __init__(self):
         self.thread = {"threadId": CARD_THREAD, "status": "completed", "pendingRequestCount": 0,
-                       "activeRunId": None}
+                       "activeRunId": None, "interactionMode": "plan"}
         self.messages = []
         self.sent = []
         self.notes = []
@@ -30,6 +30,7 @@ class CardThread:
         self.requests = []
         self.items = []
         self.commands = []
+        self.modes = []
         self.fail_clear = False
 
     @contextmanager
@@ -43,6 +44,10 @@ class CardThread:
         assert method == "orchestration.dispatchCommand"
         if self.fail_clear:
             raise T3CliError(["card"], 1, "unavailable")
+        if payload["type"] == "thread.interaction-mode.set":
+            self.thread["interactionMode"] = payload["interactionMode"]
+            self.modes.append(payload["commandId"])
+            return {"sequence": len(self.modes)}
         request = next(r for r in self.requests if r["id"] == payload["requestId"])
         assert request["status"] == "pending"
         request["status"] = "resolved"
@@ -104,6 +109,28 @@ def test_card_message_copies_choices_and_marks_the_recommendation():
     assert body["header"] == "Decision needed"
     assert body["question"].splitlines()[0] == "Continue the toy run? (report v1)"
     assert "Deadline: " in body["question"]
+
+
+def test_card_thread_is_put_in_plan_mode_before_a_card_is_sent(ledger):
+    thread = CardThread()
+    thread.thread["interactionMode"] = "default"
+    tick(ledger, thread)
+    assert thread.modes == []  # nothing to ask yet
+    relay.present(ledger, record(), now=NOW)
+    thread.fail_clear = True
+    out = tick(ledger, thread)
+    assert out["errors"] and thread.sent == [] and cards.needs_tick(ledger, now=NOW)
+    thread.fail_clear = False
+    out = tick(ledger, thread)
+    assert thread.thread["interactionMode"] == "plan" and len(thread.sent) == 1 and out["errors"] == []
+    tick(ledger, thread)
+    assert len(thread.modes) == 1
+    # A message typed in the card thread turns Plan mode off; the next card turns it on again.
+    thread.thread["interactionMode"] = "default"
+    later = NOW + dt.timedelta(minutes=5)
+    relay.present(ledger, record(version=2), now=later)
+    tick(ledger, thread, now=later)
+    assert len(thread.sent) == 2 and len(set(thread.modes)) == 2
 
 
 def test_one_card_per_presented_checkpoint(ledger):

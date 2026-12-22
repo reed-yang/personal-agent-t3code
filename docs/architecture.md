@@ -159,14 +159,15 @@ See the [trust model](trust-model.md).
 **Confirmation cards** (optional, `[modules] cards`). A second thread, the card
 thread, runs in Plan mode, where the agent can ask a blocking question
 (`AskUserQuestion` in Claude Code, `request_user_input` in Codex) but cannot
-act. It uses the worker model; you switch it to Plan mode once in the app.
+act. It uses the worker model. T3's apps have no switch for Plan mode, so the
+card job turns it on before it sends a card.
 For each presented decision, `pa relay cards` (every 30 seconds) sends it a
 `PA-CARD v1` message; the agent shows it as a tappable question and, when you
 tap, prints one `PA-CARD-ANSWER v1` line. The card job relays that answer
 through the same ledger with the `card` source and tells the Inbox with
 `PA-CARD-RESULT v1`. Typing the choice in the Inbox keeps working. When a
 decision is settled elsewhere, the card job clears the card that is still
-pending; this is the one place the add-on uses an internal T3 interface
+pending. Plan mode and this cleanup are the only uses of an internal T3 interface
 ([t3-integration.md](t3-integration.md#the-one-internal-interface)).
 
 **Health sweep** (optional, `[modules] sweep`). `pa sweep` runs every five

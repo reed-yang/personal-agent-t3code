@@ -9,7 +9,7 @@ T3 does not record who answered a request and the answer line is written by a
 model, the same trust the Inbox agent's `createdBy` report already has. Typing
 the choice in the Inbox keeps working; a card left pending after its
 checkpoint settled is cleared by the card job through T3's local orchestration
-RPC (t3rpc.py, an internal T3 interface).
+RPC (t3rpc.py, an internal T3 interface), which also turns on Plan mode.
 """
 import datetime as dt
 import fcntl
@@ -107,6 +107,13 @@ def needs_tick(ledger: relay.Ledger, *, now: dt.datetime) -> bool:
     return bool(_unsent(ledger, now))
 
 
+def _plan_mode(call, thread_id, now):
+    """T3's apps have no Plan mode switch, and a message typed in the card thread turns it off."""
+    call("orchestration.dispatchCommand", {
+        "type": "thread.interaction-mode.set", "commandId": f"pa:plan-mode:{thread_id}:{relay.iso(now)}",
+        "threadId": thread_id, "interactionMode": "plan"})
+
+
 def _clear_pending(call, thread_id, stale_keys):
     """Match the card, its turn item and its pending request in one T3 snapshot."""
     view = call("orchestration.getThreadProjection", {"threadId": thread_id})
@@ -199,7 +206,15 @@ def _tick(ledger: relay.Ledger, cli, *, card_thread: str, show, send, notify,
             except T3CliError as e:
                 out["errors"].append(str(e))
 
-    for row in _unsent(ledger, now):
+    unsent = _unsent(ledger, now)
+    if unsent and thread.get("interactionMode") != "plan":
+        try:
+            with cli.card_session() as call:
+                _plan_mode(call, card_thread, now)
+        except T3CliError as e:
+            out["errors"].append(str(e))
+            unsent = []
+    for row in unsent:
         key = (row["run_id"], row["wait"], row["version"])
         ledger.db.execute("INSERT INTO cards VALUES (?,?,?,'sending',?,NULL)", (*key, relay.iso(now)))
         try:

@@ -163,11 +163,10 @@ sweep to report a brief that did not run, list it in
 
 **Confirmation cards** (`cards`). Starts a second thread, the card thread, in
 the `[workspace] cards` folder on the worker model, and installs a per-user
-LaunchAgent that runs `pa relay cards` every 30 seconds. Switch the card thread
-to Plan mode once in the app; Plan mode gives the agent a blocking question
-tool and forbids side effects. Each open workflow decision then appears there
-as a tappable card. Keep the card thread visible, or pin it next to the
-Inbox.
+LaunchAgent that runs `pa relay cards` every 30 seconds. Each open workflow
+decision then appears there as a tappable card. The job keeps the thread in Plan
+mode, which gives the agent a blocking question tool and forbids side effects.
+Keep the card thread visible, or pin it next to the Inbox.
 
 **Workflows.** Turn on **Settings → Labs → Workflows** in T3, then copy the
 workflow files from a clone of this repository into the `workflows/` folder of

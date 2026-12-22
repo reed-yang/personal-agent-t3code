@@ -63,8 +63,7 @@ notes = []
 
 [modules]
 # Confirmation cards: open decisions also appear as tappable cards in a second
-# thread. Adds a LaunchAgent that runs `pa relay cards` every 30 seconds. The
-# card thread must be switched to Plan mode in T3 once.
+# thread. Adds a LaunchAgent that runs `pa relay cards` every 30 seconds.
 cards = false
 # Health sweep: a LaunchAgent runs `pa sweep` every five minutes and reports
 # new problems to the Inbox.

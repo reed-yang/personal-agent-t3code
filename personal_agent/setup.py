@@ -699,6 +699,5 @@ def _run(args, out: Out) -> int:
         print(f"- Open T3 on your phone and pin \"{name} Inbox\". If the phone is not connected "
               "to this Mac yet, run `t3 up`, then `t3 pair` and scan the code.")
     if cards is not None:
-        print(f"- Open \"{name} Cards\" in T3 and switch it to Plan mode; decisions appear there "
-              "as cards.")
+        print(f"- Pin \"{name} Cards\" too; decisions appear there as cards.")
     return 0

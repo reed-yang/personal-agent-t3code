@@ -3,8 +3,8 @@
 This uses T3's loopback WebSocket RPC (`/ws?orchestrationProtocol=2`, methods
 `orchestration.getThreadProjection` and `orchestration.dispatchCommand`). It is an
 internal interface of the T3 server, not a documented API, and may change between
-T3 releases. Only confirmation-card cleanup depends on it; a failure is reported as
-a `T3CliError` and the cards are retried on the next tick.
+T3 releases. Only confirmation cards depend on it, for Plan mode and cleanup; a failure
+is reported as a `T3CliError` and the cards are retried on the next tick.
 
 The session is a one-minute scoped credential issued with `t3 auth session issue`,
 kept in memory only and revoked when the call ends. Only a loopback server is used.

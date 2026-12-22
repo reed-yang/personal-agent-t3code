@@ -120,7 +120,7 @@ All modules are off by default. Turn one on and run `pa init`.
 
 | Key | What it adds |
 |---|---|
-| `cards` | A card thread that shows open decisions as tappable cards, and a LaunchAgent that runs `pa relay cards` every 30 seconds. Switch the card thread to Plan mode once in T3 |
+| `cards` | A card thread that shows open decisions as tappable cards, and a LaunchAgent that runs `pa relay cards` every 30 seconds |
 | `sweep` | A LaunchAgent that runs `pa sweep` every five minutes and reports new problems to the Inbox |
 | `brief` | A daily brief: the agent schedules a morning summary in the Inbox thread (08:00 unless you name another time) |
 

@@ -597,7 +597,7 @@ def test_modules_render_and_load_launch_agents(env, capsys):
         "threadId": "00000000-0000-4000-8000-000000000002",
         "workspaceRoot": str(env.cards_ws),
         "environmentId": "00000000-0000-4000-8000-0000000000ee"}
-    assert "Plan mode" in capsys.readouterr().out
+    assert 'Pin "PA Cards"' in capsys.readouterr().out
 
     # Unchanged and loaded: nothing is reloaded.
     n = len(env.launchctl_calls())
