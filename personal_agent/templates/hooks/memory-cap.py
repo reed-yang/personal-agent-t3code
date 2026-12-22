@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""PostToolUse: ask the front model to shorten oversized memory files."""
+"""PostToolUse: ask the front model to shorten a memory file that just grew too long."""
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 
@@ -10,21 +11,19 @@ def main():
     from pa_role import role
 
     data = json.load(sys.stdin)
-    args = data.get("tool_input") or {}
-    named = " ".join(args.get(key) or "" for key in ("file_path", "command"))
-    files = [name for name in ("MEMORY.md", "private/tasks.md") if Path(name).name in named]
-    if not files or role(data.get("transcript_path") or "") != "front":
-        return
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data["cwd"])
     over = []
-    for name in files:
+    for name in ("MEMORY.md", "private/tasks.md"):
         try:
+            # The time covers every way to write the file, and stays quiet after reads.
+            if time.time() - (root / name).stat().st_mtime > 60:
+                continue
             size = len((root / name).read_text(encoding="utf-8"))
         except (OSError, UnicodeError):
             continue
         if size > 5000:
             over.append(f"{name} is {size:,} characters.")
-    if over:
+    if over and role(data.get("transcript_path") or "") == "front":
         over.append("Shorten each file to under 5,000 characters. Delete finished task lines.")
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PostToolUse", "additionalContext": " ".join(over)}}))

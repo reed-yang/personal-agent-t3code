@@ -172,7 +172,7 @@ def _subst_json(node, ctx: dict):
 
 def _is_ours(hook) -> bool:
     cmd = hook.get("command", "") if isinstance(hook, dict) else ""
-    return any(f".claude/hooks/{name}" in cmd for name in HOOKS)
+    return any(f'"$CLAUDE_PROJECT_DIR/.claude/hooks/{name}"' in cmd for name in HOOKS)
 
 
 def _strip_ours(entries) -> list:
@@ -278,28 +278,27 @@ def _init_tasks(ws: Path, out: Out, create_only: dict) -> list[str]:
             out.step("skip", "both Open tasks in MEMORY.md and private/tasks.md exist; kept both")
         return []
 
+    content = _template("tasks.md").encode()
     if headings:
         heading = headings[0]
         start = heading.start()
         following = re.compile(rb"^ {0,3}#{1,2}(?:[ \t]|\r?$)", re.M).search(original, heading.end())
         end = following.start() if following else len(original)
-        fences = re.compile(rb"^ {0,3}(?:```|~~~)", re.M)
-        if (len(headings) != 1 or heading.group().rstrip() != b"## Open tasks"
-                or len(fences.findall(original, 0, start)) % 2 or fences.search(original, start, end)
-                or memory.is_symlink()):
+        before, content = original[:start], original[start:end]
+        fences = re.findall(rb"^ {0,3}(`{3,}|~{3,})", before, re.M)
+        # Code, comments and underlined headings make the end of the section uncertain.
+        if (len(headings) != 1 or heading.group().rstrip() != b"## Open tasks" or memory.is_symlink()
+                or len(fences) % 2 or len(set(fences)) > 1 or before.count(b"<!--") != before.count(b"-->")
+                or re.search(rb"^ {0,3}(?:```|~~~|(?:-{2,}|={2,})[ \t]*\r?$)|<!--|-->", content, re.M)):
             out.step("skip", "ambiguous Open tasks section in MEMORY.md; left memory unchanged")
             return []
-        out.step("commit", "MEMORY.md before moving open tasks")
-        if not out.dry:
-            _commit(ws, ["MEMORY.md"], "Keep memory before moving open tasks")
-        out.step("move", "## Open tasks from MEMORY.md to private/tasks.md")
-        content = original[start:end]
-    else:
-        out.step("create", str(tasks))
-        content = _template("tasks.md").encode()
     if out.dry:
+        out.step(*(("move", "## Open tasks from MEMORY.md to private/tasks.md") if headings
+                   else ("create", str(tasks))))
         return []
 
+    if headings:
+        _commit(ws, ["MEMORY.md"], "Keep memory before moving open tasks")
     tasks.parent.mkdir(exist_ok=True)
     try:
         with tasks.open("xb") as f:
@@ -307,7 +306,13 @@ def _init_tasks(ws: Path, out: Out, create_only: dict) -> list[str]:
     except FileExistsError:
         out.step("skip", "private/tasks.md appeared during setup; kept both files")
         return []
+    # An ignored or linked folder has no history. Find out before touching MEMORY.md.
+    if _git(ws, "add", "--", "private/tasks.md", check=False).returncode:
+        tasks.unlink()
+        out.step("skip", "git cannot track private/tasks.md; left memory unchanged")
+        return []
     if not headings:
+        out.step("create", str(tasks))
         return ["private/tasks.md"]
 
     # Prepare the replacement before the final read: the Inbox may still be editing memory.
@@ -315,10 +320,11 @@ def _init_tasks(ws: Path, out: Out, create_only: dict) -> list[str]:
         replacement = Path(tmp) / "MEMORY.md"
         replacement.write_bytes(original[:start] + original[end:])
         replacement.chmod(memory.stat().st_mode & 0o777)
-        if memory.read_bytes() != original:
+        if memory.read_bytes() != original or tasks.read_bytes() != content:
             out.step("skip", "MEMORY.md changed during setup; kept both files")
             return ["private/tasks.md"]
         replacement.replace(memory)
+    out.step("move", "## Open tasks from MEMORY.md to private/tasks.md")
     return ["MEMORY.md", "private/tasks.md"]
 
 

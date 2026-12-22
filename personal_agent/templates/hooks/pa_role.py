@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Identify the session from the first non-meta user prompt in its transcript."""
+"""Identify the session from the first real user prompt in its transcript."""
 import json
 import sys
 
@@ -11,7 +11,7 @@ def role(transcript):
                 if i > 400:
                     break
                 row = json.loads(line)
-                if row.get("type") != "user" or row.get("isMeta"):
+                if row.get("type") != "user" or row.get("isMeta") or row.get("isCompactSummary"):
                     continue
                 content = row["message"]["content"]
                 if isinstance(content, list):

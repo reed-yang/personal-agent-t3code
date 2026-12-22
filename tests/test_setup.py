@@ -334,7 +334,6 @@ def test_upgrade_keeps_edits_when_both_files_exist(env, capsys):
     assert init() == 0
     memory = env.ws / "MEMORY.md"
     tasks = env.ws / "private/tasks.md"
-    tasks.parent.mkdir(exist_ok=True)
     tasks.write_text("- Check prices.\n")
     memory.write_text("## Open tasks\n- Compare shops.\n")
     files, commits = snapshot(env.ws), env.commits()
@@ -351,7 +350,10 @@ def test_upgrade_keeps_edits_when_both_files_exist(env, capsys):
 
 @pytest.mark.parametrize("text", ["## Open tasks\n- A\n## Open tasks\n- B\n",
                                   "## Open tasks (edited)\n- A\n",
-                                  "```md\n## Open tasks\n- Example\n```\n"])
+                                  "```md\n## Open tasks\n- Example\n```\n",
+                                  "````md\n```\n## Open tasks\n- Example\n## Topic index\n```\n````\n",
+                                  "<!--\n## Open tasks\n- Example\n-->\n",
+                                  "## Open tasks\n- A\n\nTopic index\n-----------\n- Keep\n"])
 def test_upgrade_leaves_ambiguous_sections_alone(env, capsys, text):
     env.write_profile()
     env.ws.mkdir(parents=True)
@@ -360,6 +362,25 @@ def test_upgrade_leaves_ambiguous_sections_alone(env, capsys, text):
     assert init() == 0
     assert "ambiguous Open tasks" in capsys.readouterr().out
     assert memory.read_text() == text and not (env.ws / "private/tasks.md").exists()
+
+
+@pytest.mark.parametrize("private", ["ignored", "link"])
+def test_upgrade_keeps_tasks_that_git_cannot_track_in_place(env, capsys, private):
+    env.write_profile()
+    env.ws.mkdir(parents=True)
+    memory = env.ws / "MEMORY.md"
+    memory.write_text("## Open tasks\n- Check prices.\n")
+    outside = env.root / "outside"
+    outside.mkdir()
+    if private == "link":
+        (env.ws / "private").symlink_to(outside)
+    else:
+        (env.ws / ".gitignore").write_text("private/\n")
+    for _ in range(2):
+        assert init("--update") == 0
+        assert "cannot track private/tasks.md" in capsys.readouterr().out
+        assert memory.read_text() == "## Open tasks\n- Check prices.\n"
+        assert not (env.ws / "private/tasks.md").exists() and not list(outside.iterdir())
 
 
 def test_upgrade_dry_run_only_describes_the_move(env, capsys):
@@ -506,18 +527,19 @@ def test_local_edits_to_rules_stay_in_history(env):
 def test_settings_keep_the_owners_keys_and_hooks(env):
     env.write_profile('[agent]\nlanguage = "Korean"\n')
     settings_path = env.ws / ".claude" / "settings.json"
+    same_name = {"type": "command", "command": 'python3 "$HOME/.claude/hooks/memory-cap.py"'}
     settings_path.parent.mkdir(parents=True)
     user_hook = {"type": "command", "command": "echo mine"}
     settings_path.write_text(json.dumps({
         "permissions": {"deny": ["WebFetch"]}, "language": "French",
         "hooks": {"Stop": [{"hooks": [user_hook]}],
-                  "PreToolUse": [{"matcher": "Bash", "hooks": [user_hook]}]}}))
+                  "PreToolUse": [{"matcher": "Bash", "hooks": [user_hook, same_name]}]}}))
     assert init() == 0
     assert init("--update") == 0
     settings = json.loads(settings_path.read_text())
     assert settings["permissions"] == {"deny": ["WebFetch"]}
     assert settings["language"] == "Korean"
-    assert settings["hooks"]["PreToolUse"] == [{"matcher": "Bash", "hooks": [user_hook]}]
+    assert settings["hooks"]["PreToolUse"] == [{"matcher": "Bash", "hooks": [user_hook, same_name]}]
     stop = [h["command"] for e in settings["hooks"]["Stop"] for h in e["hooks"]]
     assert stop.count("echo mine") == 1
     assert sum("reply-guard.py" in c for c in stop) == 1
@@ -698,26 +720,27 @@ def _run_memory_hook(env, event, payload):
     return process.stdout
 
 
-@pytest.mark.parametrize("role", ["front", "worker", "unknown"])
+@pytest.mark.parametrize("role", ["front", "worker", "unknown", "summary"])
 def test_only_front_sees_open_tasks_and_size_warnings(env, role):
     env.write_profile()
     assert init("--no-thread") == 0
     transcript = env.root / "session.jsonl"
-    if role != "unknown":
+    if role == "summary":
+        transcript.write_text(json.dumps(
+            {"type": "user", "isCompactSummary": True, "message": {"content": "Earlier work"}}))
+    elif role != "unknown":
         prompt = "PA-SETUP v1" if role == "front" else "Delegated by a parent.\nPA-TASK v1"
         transcript.write_text("\n".join(json.dumps(o) for o in [
             {"type": "user", "isMeta": True, "message": {"content": "meta"}},
             {"type": "user", "message": {"content": [{"type": "text", "text": prompt}]}},
         ]))
     tasks = env.ws / "private/tasks.md"
-    tasks.parent.mkdir(exist_ok=True)
     tasks.write_text("- Check prices.\n")
     payload = {"transcript_path": str(transcript)}
     out = _run_memory_hook(env, "SessionStart", payload)
     assert ("Check prices" in out) == (role == "front")
     (env.ws / "MEMORY.md").write_text("é" * 5001)
     tasks.write_text("z" * 5002)
-    payload["tool_input"] = {"command": "wc -c MEMORY.md private/tasks.md"}
     out = _run_memory_hook(env, "PostToolUse", payload)
     if role == "front":
         result = json.loads(out)["hookSpecificOutput"]
@@ -730,18 +753,18 @@ def test_only_front_sees_open_tasks_and_size_warnings(env, role):
         assert out == ""
 
 
-def test_cap_counts_characters_only_for_named_files_and_ignores_bad_input(env):
+def test_cap_counts_characters_of_just_changed_files_and_ignores_bad_input(env):
     env.write_profile()
     assert init("--no-thread") == 0
     transcript = env.root / "session.jsonl"
     transcript.write_text(json.dumps({"type": "user", "message": {"content": "Hello"}}))
     memory = env.ws / "MEMORY.md"
-    payload = {"transcript_path": str(transcript), "tool_input": {"file_path": str(memory)}}
+    payload = {"transcript_path": str(transcript)}
     memory.write_text("é" * 5000)
     assert _run_memory_hook(env, "PostToolUse", payload) == ""
     memory.write_text("é" * 5001)
     assert "MEMORY.md" in _run_memory_hook(env, "PostToolUse", payload)
-    payload["tool_input"] = {"command": "pwd"}
+    os.utime(memory, (1, 1))
     assert _run_memory_hook(env, "PostToolUse", payload) == ""
     for event in ("SessionStart", "PostToolUse"):
         assert "MEMORY.md" not in _run_memory_hook(env, event, None)
@@ -755,7 +778,6 @@ def test_memory_snapshot_commits_memory_only_when_changed(env):
     with (env.ws / "MEMORY.md").open("a") as f:
         f.write("- Prefers short answers (said 2026-01-02).\n")
     (env.ws / "knowledge" / "garden.md").write_text("- Water on Fridays.\n")
-    (env.ws / "private").mkdir(exist_ok=True)
     (env.ws / "private/tasks.md").write_text("- Check prices.\n")
     (env.ws / "scratch.txt").write_text("not memory\n")
     subprocess.run(["/bin/sh", str(hook)], **run)
