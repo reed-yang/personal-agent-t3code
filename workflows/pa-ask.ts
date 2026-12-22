@@ -1,5 +1,5 @@
-// One question to the user through the Inbox relay, with the answer kept in
-// `store` at `pa/ask/<topic>` for other workflows and `pa` to read.
+// One question through the Inbox relay. The run returns its outcome, and
+// `pa/ask/<topic>` in the store holds the latest outcome for that topic.
 // The question goes to the Inbox thread as a `PA-CHECKPOINT v1` record (or to a
 // file in tests); the Inbox agent or the confirmation card answers it through
 // `pa relay`. Install by copying into the T3 server's workflows folder
@@ -22,7 +22,7 @@ const Payload = Schema.Struct({
   choices: Schema.Array(Choice),
   recommendation: Schema.String,
   default: Schema.String,
-  // Recorded when nobody answers in time; omit it when silence must decide nothing.
+  // Used for timeouts and late answers, never for withdrawals.
   defaultChoice: Schema.optional(Schema.String),
   timeoutMinutes: Schema.Number,
   sink: Schema.Literals(["inbox", "file"]),
@@ -31,7 +31,7 @@ const Payload = Schema.Struct({
   t3Bin: Schema.optional(Schema.String),
   baseDir: Schema.optional(Schema.String),
 });
-const Source = Schema.Literals(["answer", "default", "late"]);
+const Source = Schema.Literals(["answer", "default", "late", "withdrawn"]);
 const Answer = Schema.Struct({
   topic: Schema.String,
   choice: Schema.NullOr(Schema.String),
@@ -49,11 +49,12 @@ const failure = (error) => (error instanceof Error ? error : new Error(String(er
 const t3Bin = (payload) => payload.t3Bin ?? env.T3_BIN ?? "t3";
 
 // Async only: a synchronous child process would block the server's event loop (#46408).
-const sendToThread = (bin, args, input) =>
+const runT3 = (payload, args, input = "") =>
   Effect.tryPromise({
     try: () =>
       new Promise((resolve, reject) => {
-        const child = execFile(bin, args, { timeout: 60_000 }, (error, stdout, stderr) =>
+        const argv = payload.baseDir === undefined ? args : [...args, "--base-dir", payload.baseDir];
+        const child = execFile(t3Bin(payload), argv, { timeout: 60_000 }, (error, stdout, stderr) =>
           error ? reject(new Error(`${error.message} ${String(stderr).slice(-300)}`)) : resolve(stdout),
         );
         child.stdin.end(input);
@@ -116,9 +117,7 @@ export default workflow(
           if (payload.inboxThreadId === undefined) {
             return yield* Effect.fail(new Error("sink inbox needs inboxThreadId"));
           }
-          const args = ["thread", "send", payload.inboxThreadId, "-", "--json"];
-          if (payload.baseDir !== undefined) args.push("--base-dir", payload.baseDir);
-          yield* sendToThread(t3Bin(payload), args, text);
+          yield* runT3(payload, ["thread", "send", payload.inboxThreadId, "-", "--json"], text);
         }
         yield* claim.set({ state: "sent", at: new Date().toISOString() });
         return { via: payload.sink, state: "sent" };
@@ -129,39 +128,38 @@ export default workflow(
       title: payload.title,
       choices: payload.choices,
       data: { body: payload.body, deadline, reportVersion: VERSION, topic: payload.topic },
-      timeout: Duration.minutes(payload.timeoutMinutes),
+      timeout: Duration.millis(Math.max(1, Date.parse(deadline) - Date.now())),
     });
-    // The server stamps answeredAt when the answer arrives; the timeout check runs
-    // only every 15 seconds, so an answer can land just after the deadline.
-    let outcome;
-    if (Option.isNone(answer)) {
-      outcome = { choice: payload.defaultChoice ?? null, source: "default", reason: undefined };
-    } else {
-      const answeredAt = answer.value.answeredAt;
-      const late = answeredAt === undefined || Date.parse(answeredAt) > Date.parse(deadline);
-      outcome = late
-        ? { choice: payload.defaultChoice ?? null, source: "late", reason: undefined }
-        : { choice: answer.value.choice, source: "answer", reason: answer.value.reason };
-    }
 
-    // One record per run: a re-run of this step keeps the first one.
     return yield* step(
       "record",
       { returns: Answer },
       Effect.gen(function* () {
-        const entry = store.entry(`pa/ask/${payload.topic}`, Answer);
-        const fresh = {
-          topic: payload.topic,
-          choice: outcome.choice,
-          source: outcome.source,
-          ...(outcome.reason ? { reason: outcome.reason } : {}),
-          runId: run.id,
-          at: new Date().toISOString(),
-        };
-        const kept = yield* entry.update((current) =>
-          Option.isSome(current) && current.value.runId === run.id ? current.value : fresh,
-        );
-        return Option.getOrElse(kept, () => fresh);
+        let outcome;
+        if (Option.isNone(answer)) {
+          // A withdrawal and a timeout both return None, even on replay after the deadline.
+          // `detail` tells them apart. `show` shortens a long `result`, so do not read that.
+          const stdout = yield* runT3(payload, ["workflow", "show", run.id, "--json"]);
+          const show = yield* Effect.try({ try: () => JSON.parse(stdout), catch: failure });
+          const steps = show?.run?.runId === run.id && Array.isArray(show.steps) ? show.steps : [];
+          const closed = steps.find((s) => s?.kind === "ask" && s.name === WAIT && s.status === "completed");
+          if (closed?.detail?.startsWith("withdrawn by ")) {
+            outcome = { choice: null, source: "withdrawn" };
+          } else if (closed?.detail === "timed out") {
+            outcome = { choice: payload.defaultChoice ?? null, source: "default" };
+          } else {
+            return yield* Effect.fail(new Error(`Cannot confirm how ${run.id}/${WAIT} closed`));
+          }
+        } else {
+          // T3 checks timeouts every 15 seconds, so an answer can arrive after the deadline.
+          const { answeredAt, choice, reason } = answer.value;
+          outcome = answeredAt !== undefined && Date.parse(answeredAt) <= Date.parse(deadline)
+            ? { choice, source: "answer", ...(reason ? { reason } : {}) }
+            : { choice: payload.defaultChoice ?? null, source: "late" };
+        }
+        const result = { topic: payload.topic, ...outcome, runId: run.id, at: new Date().toISOString() };
+        yield* store.entry(`pa/ask/${payload.topic}`, Answer).set(result);
+        return result;
       }),
     );
   }),

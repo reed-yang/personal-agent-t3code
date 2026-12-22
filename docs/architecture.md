@@ -150,10 +150,10 @@ choice (or asks which one you meant) and calls `pa relay answer`, which:
   confirms with `t3 workflow show`, because a signal can be accepted without
   reaching its wait.
 
-The workflow checks the deadline again. The `pa-ask` workflow can record
-a default on timeout or withdrawal. Consumers must check `source` before
-interpreting `choice`. The relay relies on model reports for both message
-labels and card taps. See the [trust model](trust-model.md).
+The workflow checks the deadline again. Check `source` in a `pa-ask`
+[result](t3-integration.md#workflows-and-the-store) before acting on `choice`.
+The relay relies on model reports for both message labels and card taps.
+See the [trust model](trust-model.md).
 
 **Confirmation cards** (optional, `[modules] cards`). A second thread, the card
 thread, runs in Plan mode, where the agent can ask a blocking question
