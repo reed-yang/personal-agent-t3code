@@ -30,8 +30,24 @@ CONFIRM_ATTEMPTS = 6
 CONFIRM_DELAY = 0.5
 # T3 shortens long step results in `workflow show`, which would hide the choice.
 REASON_MAX = 2000
-HEADER = "Decision needed"
-NO_REPLY = "nothing happens after the deadline"
+# The words around a question, for the Inbox and the cards. Replace entries to use another language.
+TEXT = {
+    "header": "Decision needed",
+    "heading": "Decision needed: {}",
+    "title": "{} (report v{})",
+    "report": "report v{}",
+    "recommendation": "Recommendation: {}",
+    "options": "Options: {}",
+    "option": "{} ({})",
+    "default": "If no reply: {}",
+    "deadline": "Deadline: {}",
+    "reply": "Reply with an option name.",
+    "tap": " You can also tap it on the {}.",
+    "recommended": "recommended",
+    "none": "none",
+    "no_default": "nothing happens after the deadline",
+    "cleared": "Handled elsewhere",
+}
 
 
 def _parse(value: str) -> dt.datetime:
@@ -105,15 +121,15 @@ def _validate(rec: dict) -> None:
 
 def question_text(rec: dict, card_link: str | None = None) -> str:
     deadline = parse_time(rec["deadline"]).astimezone().strftime("%Y-%m-%d %H:%M")
-    options = " / ".join(f"{c['value']} ({c['description']})" if c.get("description") else c["value"]
+    options = " / ".join(TEXT["option"].format(c["value"], c["description"]) if c.get("description") else c["value"]
                          for c in rec["choices"])
     return "\n".join([
-        f"{HEADER}: {rec['title']} (report v{rec['reportVersion']})",
-        f"Recommendation: {rec.get('recommendation') or 'none'}",
-        f"Options: {options}",
-        f"If no reply: {rec.get('default') or NO_REPLY}",
-        f"Deadline: {deadline}",
-        "Reply with an option name." + (f" You can also tap it on the {card_link}." if card_link else ""),
+        TEXT["heading"].format(TEXT["title"].format(rec["title"], rec["reportVersion"])),
+        TEXT["recommendation"].format(rec.get("recommendation") or TEXT["none"]),
+        TEXT["options"].format(options),
+        TEXT["default"].format(rec.get("default") or TEXT["no_default"]),
+        TEXT["deadline"].format(deadline),
+        TEXT["reply"] + (TEXT["tap"].format(card_link) if card_link else ""),
     ])
 
 
@@ -134,11 +150,11 @@ h1{{font-size:18px;margin:0 0 4px}} .meta{{color:var(--muted);font-size:13px;mar
 ul{{padding-left:18px}} .rec{{border-left:3px solid var(--accent);padding-left:10px;margin:12px 0}}
 </style></head><body>
 <h1>{e(rec['title'])}</h1>
-<div class="meta">{e(rec.get('workflow', ''))} · report v{rec['reportVersion']} · deadline {e(deadline)}</div>
+<div class="meta">{e(rec.get('workflow', ''))} · {TEXT['report'].format(rec['reportVersion'])} · {TEXT['deadline'].format(e(deadline))}</div>
 {body}
-<div class="rec">Recommendation: <b>{e(rec.get('recommendation') or 'none')}</b></div>
+<div class="rec">{TEXT['recommendation'].format(f"<b>{e(rec.get('recommendation') or TEXT['none'])}</b>")}</div>
 <ul>{choices}</ul>
-<div class="meta">If no reply: {e(rec.get('default') or NO_REPLY)}</div>
+<div class="meta">{TEXT['default'].format(e(rec.get('default') or TEXT['no_default']))}</div>
 </body></html>"""
 
 

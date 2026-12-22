@@ -21,8 +21,6 @@ from .t3cli import T3CliError
 CARD = "PA-CARD v1"
 ANSWER = "PA-CARD-ANSWER v1"
 RESULT = "PA-CARD-RESULT v1"
-# Custom text for a live provider question whose checkpoint has already settled.
-CLEARED = "Handled elsewhere"
 OPEN = ("sending", "sent", "clearing")
 # relay.answer outcomes that leave the checkpoint open for the same answer line.
 RETRY = ("error", "not_open_yet")
@@ -41,16 +39,16 @@ def card_message(rec: dict) -> str:
     for c in rec["choices"]:
         desc = c.get("description") or ""
         if c["value"] == recommended:
-            desc = f"{desc} (recommended)" if desc else "recommended"
+            desc = relay.TEXT["option"].format(desc, relay.TEXT["recommended"]) if desc else relay.TEXT["recommended"]
         choices.append({"value": c["value"], "description": desc})
     deadline = relay.parse_time(rec["deadline"]).astimezone().strftime("%m-%d %H:%M")
     question = "\n".join([
-        f"{rec['title']} (report v{rec['reportVersion']})",
-        f"If no reply: {rec.get('default') or relay.NO_REPLY}",
-        f"Deadline: {deadline}",
+        relay.TEXT["title"].format(rec["title"], rec["reportVersion"]),
+        relay.TEXT["default"].format(rec.get("default") or relay.TEXT["no_default"]),
+        relay.TEXT["deadline"].format(deadline),
     ])
     body = {"runId": rec["runId"], "wait": rec["wait"], "version": rec["reportVersion"],
-            "header": relay.HEADER, "question": question, "choices": choices}
+            "header": relay.TEXT["header"], "question": question, "choices": choices}
     return f"{CARD} {json.dumps(body, ensure_ascii=False)}"
 
 
@@ -138,7 +136,7 @@ def _clear_pending(call, thread_id, stale_keys):
             command["type"] = "thread.user-input.dismiss"
         else:
             command.update(type="runtime-request.respond",
-                           answers={q["id"]: CLEARED for q in item["questions"]})
+                           answers={q["id"]: relay.TEXT["cleared"] for q in item["questions"]})
         call("orchestration.dispatchCommand", command)
         cleared.add(key)
     return cleared

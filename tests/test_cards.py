@@ -277,7 +277,7 @@ def test_no_choice_on_a_settled_checkpoint_is_silent(ledger):
     tick(ledger, thread)
     typed = FakeCli([question()], [show(status="completed", result={"choice": "Stop"})])
     relay.answer(ledger, typed, choice="Stop", reason="", **human())
-    thread.answer(None, note=cards.CLEARED)
+    thread.answer(None, note=relay.TEXT["cleared"])
     out = tick(ledger, thread)
     assert out["answers"] == [] and thread.notes == []
 
@@ -321,9 +321,9 @@ def test_settled_card_is_cleared_silently_and_retried_on_failure(ledger, legacy)
     assert out["stale"] == [[RUN, "decide", 1]]
     assert [(c["type"], c["requestId"]) for c in thread.commands] == [
         ("runtime-request.respond", "card"), ("thread.user-input.dismiss", "dismissible")]
-    assert thread.commands[0]["answers"] == {"first": cards.CLEARED, "second": cards.CLEARED}
+    assert thread.commands[0]["answers"] == {"first": relay.TEXT["cleared"], "second": relay.TEXT["cleared"]}
     assert not cards.needs_tick(ledger, now=NOW)
-    thread.answer(None, note=cards.CLEARED)
+    thread.answer(None, note=relay.TEXT["cleared"])
     assert tick(ledger, thread, cli)["answers"] == []
     assert not cli.signals and not thread.notes
 
