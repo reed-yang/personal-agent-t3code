@@ -27,6 +27,7 @@ DEFAULTS = {
     },
     "autonomy": {"level": "ask", "notes": []},
     "modules": {"cards": False, "sweep": False, "brief": False},
+    "plugins": {"catalog": "https://github.com/reed-yang/personal-agent-plugins"},
     "services": {"label_prefix": "local.personal-agent"},
 }
 
@@ -152,6 +153,7 @@ def _validate(prof: dict, source: str) -> None:
          " of non-empty strings")
     for key in ("cards", "sweep", "brief"):
         need("modules", key, bool)
+    need("plugins", "catalog", str, lambda v: bool(v.strip()) and not v.startswith("-"), "must be a Git repository")
     need("services", "label_prefix", str, lambda v: bool(LABEL.match(v)),
          "must be a reverse-DNS style name (letters, digits, dots, hyphens)")
     if problems:

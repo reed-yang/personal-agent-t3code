@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from personal_agent import profile, setup
+from personal_agent import plugins, profile, setup
 from personal_agent.registry import COMMANDS
 from tests.gitutil import git
 
@@ -468,6 +468,19 @@ def test_failed_thread_lookup_does_not_replace_the_inbox(env, monkeypatch, capsy
     assert "Could not read server state" in capsys.readouterr().err
     assert record.read_bytes() == before
     assert len([c for c in env.t3_calls() if c[:2] == ["thread", "start"]]) == 1
+
+
+def test_plugin_skills_are_linked_and_a_broken_plugin_does_not_stop_init(env, tmp_path, capsys):
+    env.write_profile()
+    for name in ("good", "gone"):
+        (tmp_path / name / "skill").mkdir(parents=True)
+        (tmp_path / name / "skill/SKILL.md").write_text("---\nname: skill\n---\n")
+        (tmp_path / name / "pa-plugin.toml").write_text(f'name = "{name}"\ndescription = "x"\nskills = ["skill"]\n')
+        plugins.add(str(tmp_path / name))
+    (tmp_path / "gone/pa-plugin.toml").unlink()
+    assert init() == 0
+    assert "plugin gone: no pa-plugin.toml" in capsys.readouterr().out
+    assert (env.ws / ".claude/skills/skill/SKILL.md").exists() and (env.ws / ".agents/skills/skill/SKILL.md").exists()
 
 
 def test_no_thread_starts_nothing(env, capsys):

@@ -42,6 +42,12 @@ needs no GPU, runs end to end on an isolated T3 server without a model,
 including a duplicate wake, a restart while waiting, a lost receipt, a budget
 cap and a rejected verification.
 
+**Plugins.** [Plugins](plugins.md) carry a command and skills today, with the
+video reader as the first one. Next: health checks, settings and macOS permissions,
+tried with alerts for Mac dialogs; then workflows, cards and schedules, tried with
+research campaigns. Done when those two features install, update, fork and uninstall
+as plugins, and removing one also stops its jobs.
+
 **Chores.** A chore template with an offline fake, an idempotency key, the
 permissions it needs and how to turn it off, starting with a price and
 availability monitor. Its report counts per site what was required, verified

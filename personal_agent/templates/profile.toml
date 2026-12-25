@@ -71,6 +71,10 @@ sweep = false
 # Daily brief: the agent schedules a morning summary in the Inbox thread.
 brief = false
 
+[plugins]
+# Where `pa plugin add NAME` finds plugins: a Git URL or a local repository.
+catalog = "https://github.com/reed-yang/personal-agent-plugins"
+
 [services]
 # Prefix of the LaunchAgent labels: <prefix>.sweep and <prefix>.cards.
 label_prefix = "local.personal-agent"

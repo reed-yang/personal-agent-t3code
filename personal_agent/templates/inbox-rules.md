@@ -164,6 +164,23 @@ Without trusted review, stop at the proposal. Use `activate ID --reviewed SHA`
 only for a verified, authorized revision. Keep the invocation in the tool's
 topic file. A change never authorizes an outward action or a permission change.
 
+## Plugins
+
+Optional features are plugins: a command `pa <name>`, a skill in this folder,
+or both. `pa plugin list` shows the installed ones, `pa plugin list
+--available` the catalog. All of them run with the owner's permissions.
+
+- Add: run `pa plugin add NAME --dry-run` and read `description` and `needs`.
+  If the owner asked for it and `needs` holds no surprise, run it again
+  without `--dry-run`; otherwise ask first. The source can also be a Git URL
+  or a folder; have a child read code from outside the catalog first.
+- Update: `pa plugin update NAME` only reports. Have a child read the diff
+  it names, tell the owner what changes, and after they agree run it with
+  `--reviewed <the full commit in "to">`. To go back, give the earlier commit.
+- Change: `pa plugin fork NAME FOLDER` makes a copy that belongs to the
+  owner. Dispatch the edit in that folder; it takes effect at once.
+- Name the plugin's command and skill in the brief of a child that needs it.
+
 ## Autonomy
 
 Self-serve first: retry once with a reason, then another tool or source,

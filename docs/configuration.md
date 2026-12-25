@@ -124,6 +124,12 @@ All modules are off by default. Turn one on and run `pa init`.
 | `sweep` | A LaunchAgent that runs `pa sweep` every five minutes and reports new problems to the Inbox |
 | `brief` | A daily brief: the agent schedules a morning summary in the Inbox thread (08:00 unless you name another time) |
 
+## `[plugins]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `catalog` | `"https://github.com/reed-yang/personal-agent-plugins"` | Git URL or local repository where `pa plugin add NAME` finds [plugins](plugins.md), one folder each |
+
 ## `[services]`
 
 | Key | Default | Meaning |
@@ -161,6 +167,6 @@ when `workflows_enabled` is `false`.
 
 In `$PA_STATE_DIR`: the relay ledger and report pages (`relay/`), the sweep's state
 (`sweep/`) and `heartbeat.json`, run receipts (`receipts/`), brief pages
-(`brief/`), `routes.log.jsonl`, `replies.log` and the LaunchAgent logs
-(`logs/`). None of these hold secrets; the add-on never stores provider
-credentials or T3 tokens.
+(`brief/`), installed plugins (`plugins/`) and their files (`plugin-data/`), `routes.log.jsonl`, `replies.log` and the LaunchAgent logs
+(`logs/`). None of these hold secrets, apart from what a plugin puts in its own
+folder; the add-on never stores provider credentials or T3 tokens.

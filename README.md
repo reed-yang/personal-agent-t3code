@@ -90,6 +90,12 @@ version on the same offline cases and let you undo a switch. Try the synthetic
 research citation example first. Scripts run with your local permissions.
 *New in v0.2, experimental.*
 
+**Plugins.** Features outside the core, such as reading a video for you, are
+[plugins](docs/plugins.md). Ask for one and the agent installs it from the
+[catalog](https://github.com/reed-yang/personal-agent-plugins) at a pinned commit and shows you the changes before
+an update. Copy it to make it your own, or write one: any Git repository or local
+folder works. A plugin runs with your permissions. *New, not in a release yet.*
+
 **Daily brief, health checks and decision cards.** Each morning a brief lists
 what ran, what failed, what is waiting for you and the state of the system. A
 health sweep runs every five minutes without a model and reports missed
@@ -160,8 +166,8 @@ contributions count most:
 
 - **Chores**: a recurring job with an offline fake, a stated set of permissions
   and an honest partial report. Price monitors, mail triage, backup checks.
-- **PA skills**: instructions that teach the agent one task, such as turning a
-  background agent's result into a phone-sized report.
+- **[Plugins](docs/plugins.md)**: a command, a skill that teaches the agent one task, or
+  both, such as reading a video and returning a phone digest.
 - **Research campaign templates and workers**: a registered question, a budget,
   stop rules, a verifier, and a worker that runs on a linked host.
 - **Host recipes**: tested setups for other machines and networks, such as a

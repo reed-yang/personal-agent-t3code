@@ -34,6 +34,7 @@ use workflow checkpoints, you can run the Inbox in a narrower mode.
 
 The `pa` tool itself sends nothing off the machine. It talks to your local T3
 server through the `t3` CLI and, for card cleanup, a loopback WebSocket.
+`pa plugin` downloads from the repositories you name. What a plugin sends is up to the plugin.
 
 ## What is enforced and what is an instruction
 
@@ -54,6 +55,15 @@ action. Never treat a default or a model's report as proof of consent.
 Cards and rules are not a sandbox. A model that ignores its rules still has
 the access described above. Technical limits on spending and outward actions
 are on the [roadmap](roadmap.md).
+
+## Plugins
+
+A [plugin](plugins.md) is someone's program running as your macOS user, with the same access as the agent.
+There is no sandbox, and its `needs` list is a statement by its author. What the code does enforce:
+a plugin from Git runs at one recorded commit, adding or updating it runs none of its code, and an update
+takes effect only for the full commit ID given with `--reviewed`. The code cannot tell who reviewed it.
+A plugin in a local folder has no such pin: whatever is in the folder runs. The maintainer reads each plugin
+in the default catalog before merging it.
 
 ## Autonomy levels
 

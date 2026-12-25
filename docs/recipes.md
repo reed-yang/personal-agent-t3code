@@ -46,23 +46,25 @@ chore prepares the exact object and asks.
 the normal case, a blocked channel, a rate limit and a duplicate trigger; the
 schedule and how to remove it.
 
-## A skill
+## A plugin
+
+A plugin adds a command, a skill, or both, and lives outside this repository.
+[plugins.md](plugins.md) describes the format, and
+[personal-agent-plugins](https://github.com/reed-yang/personal-agent-plugins)
+is the catalog, with `video` as an example. Propose a plugin there, or keep
+it in a repository of your own.
 
 A skill is a short instruction file that teaches the agent one task, for
 example "turn a background agent's result into a phone-sized report" or
-"triage new mail into three groups". Put it in `skills/<name>/SKILL.md` in
-this repository; the folder does not exist yet. `pa init` does not install
-skills, so the skill says how to install it.
-
-A good skill says when it applies, what tools and permissions it needs, what
+"triage new mail into three groups". A good skill says when it applies, what tools and permissions it needs, what
 it must never do, when to stop and ask, and how the agent checks that it
 worked. It names hosts, providers and models through the profile or T3's own
 discovery (`t3_environment_links`), never by hard-coded IDs. If it changes
 files or settings, it says how to undo the change.
 
-**Evidence:** a synthetic conversation showing the request, the agent's reply
-and the result; the permissions it needs; the T3 and provider versions you
-used.
+**Evidence:** offline tests for the command; a synthetic conversation showing
+the request, the agent's reply and the result; everything it touches in
+`needs`; the T3 and provider versions you used.
 
 ## A workflow
 

@@ -35,6 +35,7 @@ import tempfile
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
+from . import plugins
 from . import profile as profiles
 from .paths import config_dir, read_json, state_dir, write_atomic
 from .registry import command
@@ -666,6 +667,9 @@ def _run(args, out: Out) -> int:
         "pa init: rules, settings and hooks"
     sync_workspace(ws, inbox_files(ws, ctx), {} if args.update else memory_files(), out, message,
                    migrate_tasks=True)
+    if not out.dry:
+        for problem in plugins.relink(ws):
+            out.step("skip", problem)
     if prof["modules"]["cards"] and (not args.update or cards_ws.exists()):
         rules = cards_rules(ctx)
         sync_workspace(cards_ws, {"AGENTS.md": (rules, None), "CLAUDE.md": (rules, None)}, {}, out,

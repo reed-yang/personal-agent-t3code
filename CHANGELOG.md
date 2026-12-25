@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Plugins.** `pa plugin` installs optional commands and skills from a catalog, any Git repository or a
+  local folder, each with its own dependencies. See [plugins](docs/plugins.md). Run `pa init --update` for the
+  new Inbox rules.
+
 ## 0.2.0 (2026-12-22)
 
 Tested with T3 Code 0.1.16 and 0.1.17. To upgrade from 0.1.0:
