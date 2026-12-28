@@ -170,9 +170,10 @@ tap, prints one `PA-CARD-ANSWER v1` line. The card job relays that answer
 through the same ledger with the `card` source and tells the Inbox with
 `PA-CARD-RESULT v1`. If you write a note instead of choosing, the message also
 carries the question's text and options (up to 2,000 characters), so the front
-model can answer you without looking them up. Typing the choice in the Inbox keeps working. When a
-decision is settled elsewhere, the card job clears the card that is still
-pending. Plan mode and this cleanup are the only uses of an internal T3 interface
+model can answer you without looking them up. Typing the choice in the Inbox
+keeps working. When a decision is settled elsewhere, the card job clears the
+card that is still pending. Plan mode and this cleanup are the only uses of an
+internal T3 interface
 ([t3-integration.md](t3-integration.md#the-one-internal-interface)).
 
 **Health sweep** (optional, `[modules] sweep`). `pa sweep` runs every five

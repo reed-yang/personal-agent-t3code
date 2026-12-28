@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-28)
+
+Tested with T3 Code 0.1.18. To upgrade:
+
+```sh
+uv tool upgrade personal-agent-t3code
+pa init --update
+```
+
+To go back, run
+`uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code@v0.3.0`,
+then `pa init --update` again.
 
 - **A question written on a card can be answered.** When you write a note on a decision card instead of
   choosing, the message to the Inbox now includes the question's text and options. The decision stays open.

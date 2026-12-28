@@ -5,9 +5,10 @@ Every step is idempotent, and `--dry-run` prints the plan without changing anyth
 1. Create the profile from the packaged example when it is missing, then stop so
    the owner can review it (`--yes` continues with the example's values).
 2. Create the Inbox workspace as a git repository with a local identity; render
-   the rules (AGENTS.md and CLAUDE.md), .claude/settings.json and the hooks; create missing memory files and move the old Open tasks
-   section to private/tasks.md; commit. Uncommitted edits to the rendered
-   files are committed first, so nothing is lost when they are replaced.
+   the rules (AGENTS.md and CLAUDE.md), .claude/settings.json and the hooks;
+   create missing memory files and move the old Open tasks section to
+   private/tasks.md; commit. Uncommitted edits to the rendered files are
+   committed first, so nothing is lost when they are replaced.
 3. Register the workspace as a T3 project (`t3 project add`; an existing
    project is accepted).
 4. Unless inbox.json already points at an existing thread of this workspace, or

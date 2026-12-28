@@ -124,10 +124,11 @@ rather than adding a duplicate.
 
 A Claude Code `Stop` hook commits `MEMORY.md`, `knowledge/` and `private/`
 to the workspace's git after every turn that changed them, with the message
-`memory: snapshot`. The end of a worker's turn commits nothing. It is silent and never fails the turn. A wrong or lost edit
-can be found with `git log -p` and undone with `git revert`. `pa init` gives
-the workspace a local git identity (`Personal Agent <pa@localhost>`) if it has
-none, so the commit does not depend on your global git settings.
+`memory: snapshot`. The end of a worker's turn commits nothing. The hook is
+silent and never fails the turn. A wrong or lost edit can be found with
+`git log -p` and undone with `git revert`. `pa init` gives the workspace a
+local git identity (`Personal Agent <pa@localhost>`) if it has none, so the
+commit does not depend on your global git settings.
 
 ### Upgrading from v0.1
 

@@ -310,8 +310,8 @@ something, answer it from `questionContext`, which holds what the question
 offered (absent when it is long), and look up only what is missing;
 otherwise quote the note. Then ask them to reply here with one of the
 question's own options; the workflow accepts no other.
-`invalid_choice`: say the card answer matched no option. If `result.next` is present, handle it as
-in `PA-CHECKPOINT v1` step 2.
+`invalid_choice`: say the card answer matched no option. If `result.next` is
+present, handle it as in `PA-CHECKPOINT v1` step 2.
 <!-- end -->
 <!-- if modules.brief -->
 
