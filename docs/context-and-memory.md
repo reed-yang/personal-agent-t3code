@@ -98,10 +98,13 @@ an Edit, Write or Bash call that names either file, a Claude Code `PostToolUse`
 hook asks the front model to shorten it if it exceeds that budget. The hook
 neither blocks the call nor truncates the file.
 
-The hooks check the first non-meta user prompt in the session transcript.
-`PA-TASK` identifies a worker, even after a delegation note. A readable prompt
-without that marker identifies the front model. Workers and sessions with no
-readable prompt get neither task contents nor size warnings.
+The hooks tell the front model from a worker as follows. The Inbox thread that
+`pa init` recorded is the front model. In any other thread the first prompt of
+the session decides: a line that starts with `PA-TASK` makes it a worker, and
+text that only mentions the marker does not. When T3 continues another thread
+with a different provider, the new session starts with the thread's history, so
+its role is unknown. Workers and sessions of unknown role get neither task
+contents nor size warnings.
 
 ### Attribution
 
@@ -121,7 +124,7 @@ rather than adding a duplicate.
 
 A Claude Code `Stop` hook commits `MEMORY.md`, `knowledge/` and `private/`
 to the workspace's git after every turn that changed them, with the message
-`memory: snapshot`. It is silent and never fails the turn. A wrong or lost edit
+`memory: snapshot`. The end of a worker's turn commits nothing. It is silent and never fails the turn. A wrong or lost edit
 can be found with `git log -p` and undone with `git revert`. `pa init` gives
 the workspace a local git identity (`Personal Agent <pa@localhost>`) if it has
 none, so the commit does not depend on your global git settings.

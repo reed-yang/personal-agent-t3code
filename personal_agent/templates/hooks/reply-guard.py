@@ -5,9 +5,8 @@ script.
 
 A final reply whose prose contains none of the language's script (and at
 least 40 Latin letters) is sent back once with a rewrite request;
-`stop_hook_active` prevents a second round. Delegated workers (sessions whose
-first user message carries `PA-TASK`) report to the agent, not the owner, and
-are skipped. For a Latin-script language `SCRIPT` is None and the hook does
+`stop_hook_active` prevents a second round. Delegated workers (`pa_role.py`)
+report to the agent, not the owner, and are skipped. For a Latin-script language `SCRIPT` is None and the hook does
 nothing; `pa init` then leaves it out of .claude/settings.json.
 
 Each checked reply appends one line of counts, never text or session

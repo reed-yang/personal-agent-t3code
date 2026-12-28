@@ -32,6 +32,11 @@ the LaunchAgents as `T3_BIN`. `pa` parses only `--json` output, except for
 `signal`, which prints text and is confirmed with `show`. There is no CLI
 command to pin a thread; you pin the Inbox in the app.
 
+The Inbox hooks compare `T3CODE_THREAD_ID`, which T3 sets in the environment of
+its agents, with the thread in `inbox.json` to recognize the front model. Without
+it they use the session's first prompt
+([context and memory](context-and-memory.md#budget)).
+
 ## MCP tools used by the front model
 
 | Tool | Used for |

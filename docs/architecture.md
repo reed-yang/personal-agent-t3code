@@ -44,7 +44,9 @@ in `$PA_CONFIG_DIR/profile.toml`. It holds:
 
 - the rules (`AGENTS.md`, which Codex reads, and `CLAUDE.md` for Claude Code),
   rendered with your agent's name, reply language, reply length, models and
-  autonomy level;
+  autonomy level. The front model's file holds all rules. When the front model
+  runs in Claude Code or Codex, the other file holds only the worker rules, so
+  a worker on the other one does not load the rest;
 - `MEMORY.md` for all sessions, `knowledge/<topic>.md` for topics read on
   demand and `private/tasks.md` for the front model's open tasks;
 - `.claude/settings.json` and Claude Code hooks: snapshots of memory changes,

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **A question written on a card can be answered.** When you write a note on a decision card instead of
+  choosing, the message to the Inbox now includes the question's text and options. The decision stays open.
+- **The brief's JSON names each open decision** by `runId`, `wait` and `version`, so the agent can check it
+  directly.
+- **Workers are recognized by their first task.** A thread that only mentions `PA-TASK` was treated as a
+  worker. So was the Inbox after a change of provider, when its history contained the marker. The end of a
+  worker's turn no longer commits the front model's unfinished memory edits.
+- **Workers load less.** With Claude Code at the front, `AGENTS.md` now holds only the worker rules for Codex
+  workers; with Codex at the front, `CLAUDE.md` does. The front model's file still holds all rules.
+
 ## 0.3.0 (2026-12-28)
 
 Tested with T3 Code 0.1.16, 0.1.17 and 0.1.18. To upgrade:

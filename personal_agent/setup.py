@@ -5,8 +5,7 @@ Every step is idempotent, and `--dry-run` prints the plan without changing anyth
 1. Create the profile from the packaged example when it is missing, then stop so
    the owner can review it (`--yes` continues with the example's values).
 2. Create the Inbox workspace as a git repository with a local identity; render
-   the rules (AGENTS.md and CLAUDE.md, from one template), .claude/settings.json
-   and the hooks; create missing memory files and move the old Open tasks
+   the rules (AGENTS.md and CLAUDE.md), .claude/settings.json and the hooks; create missing memory files and move the old Open tasks
    section to private/tasks.md; commit. Uncommitted edits to the rendered
    files are committed first, so nothing is lost when they are replaced.
 3. Register the workspace as a T3 project (`t3 project add`; an existing
@@ -146,11 +145,26 @@ def context(prof: dict) -> dict:
         "py_language": json.dumps(prof["agent"]["language"]),
         "py_script": json.dumps(script[1]) if script else "None",
         "py_state_dir": json.dumps(str(state_dir().absolute())),
+        "py_inbox": json.dumps(str((config_dir() / "inbox.json").absolute())),
     }}
 
 
 def inbox_rules(ctx: dict) -> str:
     return _squeeze(render(_template("inbox-rules.md"), ctx))
+
+
+def rules_files(ctx: dict) -> dict:
+    """The full rules in the file that the front model's harness reads, and only the worker
+    rules in the other one. A provider that is neither Claude Code nor Codex can read either
+    file, so both then hold the full rules."""
+    full = inbox_rules(ctx)
+    files = {"AGENTS.md": full, "CLAUDE.md": full}
+    front = ctx["models"]["front"]["provider"]
+    for harness, main, other in (("claude", "CLAUDE.md", "AGENTS.md"), ("codex", "AGENTS.md", "CLAUDE.md")):
+        if front.startswith(harness):
+            intro = render(_template("worker-rules.md"), {**ctx, "full_rules": main})
+            files[other] = _squeeze(intro + full[full.rindex("\n## Worker\n"):])
+    return files
 
 
 def cards_rules(ctx: dict) -> str:
@@ -390,10 +404,9 @@ def sync_workspace(ws: Path, managed: dict, create_only: dict, out: Out, message
 
 
 def inbox_files(ws: Path, ctx: dict) -> dict:
-    rules = inbox_rules(ctx)
     settings_path = ws / ".claude" / "settings.json"
     existing = settings_path.read_text() if settings_path.exists() else None
-    files = {"AGENTS.md": (rules, None), "CLAUDE.md": (rules, None),
+    files = {**{name: (rules, None) for name, rules in rules_files(ctx).items()},
              ".claude/settings.json": (claude_settings(ctx, existing), None)}
     for name in HOOKS:
         files[f".claude/hooks/{name}"] = (render(_template(f"hooks/{name}"), ctx), 0o755)
