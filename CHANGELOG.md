@@ -1,12 +1,26 @@
 # Changelog
 
-## 0.3.0a1 (2026-12-28)
+## 0.3.0 (2026-12-28)
 
-Tested with T3 Code 0.1.16, 0.1.17 and 0.1.18.
+Tested with T3 Code 0.1.16, 0.1.17 and 0.1.18. To upgrade:
+
+```sh
+uv tool upgrade personal-agent-t3code
+pa init --update
+```
+
+From 0.3.0a1, which was installed from a tag, run
+`uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code`
+instead of the first command.
+
+To go back to 0.2.0, run
+`uv tool install --force git+https://github.com/reed-yang/personal-agent-t3code@v0.2.0`,
+then `pa init --update` again. Installed plugins stay on disk, and 0.2.0 does not run them.
 
 - **Plugins.** `pa plugin` installs optional commands and skills from a catalog, any Git repository or a
-  local folder, each with its own dependencies. See [plugins](docs/plugins.md). Run `pa init --update` for the
-  new Inbox rules.
+  local folder, each with its own dependencies. The first one reads public videos and podcast episodes:
+  `pa plugin add video`. See [plugins](docs/plugins.md). The new Inbox rules tell the agent how to add and
+  update them.
 - **The daily brief lists the threads that wait for you.** It looked for a thread status that T3 does not
   report, so the list was always empty.
 
