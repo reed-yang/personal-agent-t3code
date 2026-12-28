@@ -94,7 +94,7 @@ research citation example first. Scripts run with your local permissions.
 [plugins](docs/plugins.md). Ask for one and the agent installs it from the
 [catalog](https://github.com/reed-yang/personal-agent-plugins) at a pinned commit and shows you the changes before
 an update. Copy it to make it your own, or write one: any Git repository or local
-folder works. A plugin runs with your permissions. *New, not in a release yet.*
+folder works. A plugin runs with your permissions. *New in 0.3.*
 
 **Daily brief, health checks and decision cards.** Each morning a brief lists
 what ran, what failed, what is waiting for you and the state of the system. A

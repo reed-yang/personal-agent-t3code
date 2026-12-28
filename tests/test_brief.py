@@ -14,15 +14,15 @@ def utc(t):
     return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
-def thread(tid, status, age_hours, title=None):
-    return {"threadId": tid, "title": title or tid, "status": status, "projectId": "p1",
+def thread(tid, status, age_hours, title=None, waiting=False):
+    return {"threadId": tid, "title": title or tid, "status": status, "projectId": "p1", "waitingForInput": waiting,
             "link": f"https://example.com/threads/{tid}", "updatedAt": utc(NOW - age_hours * HOUR)}
 
 
 PROJECTS = [{"id": "p1", "title": "Garden planner", "workspaceRoot": "/work/garden"}]
 THREADS = {"p1": [thread("a", "completed", 2), thread("b", "completed", 30),
                   thread("c", "failed", 5, "Import seed list"), thread("d", "interrupted", 1),
-                  thread("e", "waiting_for_input", 3, "Pick a layout")]}
+                  thread("e", "running", 3, "Pick a layout", waiting=True), thread("f", "waiting", 3)]}
 RUNS = [{"runId": "r1", "workflow": "relay-toy", "title": "Checkpoint: go?", "status": "completed",
          "detail": None, "updatedAt": utc(NOW - 2 * HOUR)},
         {"runId": "r2", "workflow": "fix", "title": "Fix flaky test", "status": "paused",

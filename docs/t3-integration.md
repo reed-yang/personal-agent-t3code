@@ -5,7 +5,7 @@ nothing, and does not import T3's packages or read its database. It uses the
 `t3` CLI, the MCP tools T3 gives models inside a thread, workflow files,
 scheduled tasks and the official mobile app.
 
-**Tested with:** T3 Code `0.1.16` and `0.1.17` on macOS, with the T3 iOS app. Other
+**Tested with:** T3 Code `0.1.16`, `0.1.17` and `0.1.18` on macOS, with the T3 iOS app. Other
 versions are untested; `pa doctor` reports what your server lacks.
 
 ## CLI commands

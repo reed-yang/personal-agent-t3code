@@ -12,7 +12,6 @@ from pathlib import Path
 WINDOW = dt.timedelta(hours=24)
 DUE_TOLERANCE = dt.timedelta(minutes=10)
 ATTENTION = ("paused", "stopped", "cancelled")
-WAITING = ("waiting_for_input", "waiting_for_approval")
 
 
 def _parse(text: str | None) -> dt.datetime | None:
@@ -41,7 +40,7 @@ def build(latest_sweep: dict | None, threads: dict[str, list[dict]], projects: l
         "threads": {"completed": by_status.get("completed", 0),
                     "interrupted": by_status.get("interrupted", 0),
                     "failed": [item(t) for t in recent if t.get("status") == "failed"],
-                    "waiting": [item(t) for t in recent if t.get("status") in WAITING]},
+                    "waiting": [item(t) for t in recent if t.get("waitingForInput")]},
         "workflows": {"by_status": dict(Counter(r.get("status") for r in recent_runs)),
                       "attention": [{"title": r.get("title"), "status": r.get("status"),
                                      "detail": r.get("detail")}

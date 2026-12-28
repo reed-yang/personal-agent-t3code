@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.3.0a1 (2026-12-28)
+
+Tested with T3 Code 0.1.16, 0.1.17 and 0.1.18.
 
 - **Plugins.** `pa plugin` installs optional commands and skills from a catalog, any Git repository or a
   local folder, each with its own dependencies. See [plugins](docs/plugins.md). Run `pa init --update` for the
   new Inbox rules.
+- **The daily brief lists the threads that wait for you.** It looked for a thread status that T3 does not
+  report, so the list was always empty.
 
 ## 0.2.0 (2026-12-22)
 
