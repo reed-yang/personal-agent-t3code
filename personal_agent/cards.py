@@ -24,6 +24,8 @@ RESULT = "PA-CARD-RESULT v1"
 OPEN = ("sending", "sent", "clearing")
 # relay.answer outcomes that leave the checkpoint open for the same answer line.
 RETRY = ("error", "not_open_yet")
+# A longer question is left out of a card result, whose text stays in the Inbox conversation.
+CONTEXT_CHARS = 2000
 
 
 def _init(ledger: relay.Ledger) -> None:
@@ -50,6 +52,16 @@ def card_message(rec: dict) -> str:
     body = {"runId": rec["runId"], "wait": rec["wait"], "version": rec["reportVersion"],
             "header": relay.TEXT["header"], "question": question, "choices": choices}
     return f"{CARD} {json.dumps(body, ensure_ascii=False)}"
+
+
+def _question_context(rec: dict) -> dict:
+    """What the question offered, so that the Inbox can answer a note about it. Nothing when it
+    is too long, because a shortened option could mislead."""
+    context = {k: rec.get(k) for k in ("body", "recommendation", "default")}
+    context["choices"] = [{"value": c["value"], "description": c.get("description")}
+                          for c in rec["choices"]]
+    fits = len(json.dumps(context, ensure_ascii=False)) <= CONTEXT_CHARS
+    return {"questionContext": context} if fits else {}
 
 
 def _marked(messages: list[dict], role: str, marker: str):
@@ -182,6 +194,7 @@ def _tick(ledger: relay.Ledger, cli, *, card_thread: str, show, send, notify,
                                  " AND state IN ('sent','clearing')", key).fetchone():
             continue
         choice, note, result = data.get("choice"), str(data.get("note") or ""), None
+        context = {}
         if isinstance(choice, str) and choice:
             result = relay.answer(ledger, cli, choice=choice, reason=note, created_by="user",
                                   creation_source=relay.CARD_SOURCE, now=now, run_id=key[0],
@@ -190,6 +203,8 @@ def _tick(ledger: relay.Ledger, cli, *, card_thread: str, show, send, notify,
             row = ledger.checkpoint(key)
             if row is not None and row["state"] in relay.LIVE:
                 result = {"status": "no_choice", **relay._summary(row)}
+                if note.strip():
+                    context = _question_context(json.loads(row["record"]))
         item = {"runId": key[0], "wait": key[1], "version": key[2], "choice": choice,
                 "note": note, "result": result}
         if result:
@@ -200,7 +215,7 @@ def _tick(ledger: relay.Ledger, cli, *, card_thread: str, show, send, notify,
         _set(ledger, key, "answered", now, only=("sent", "clearing"), answer=data)
         if result:
             try:
-                notify(f"{RESULT} {json.dumps(item, ensure_ascii=False)}")
+                notify(f"{RESULT} {json.dumps(item | context, ensure_ascii=False)}")
             except T3CliError as e:
                 out["errors"].append(str(e))
 

@@ -34,6 +34,7 @@ RUNS = [{"runId": "r1", "workflow": "relay-toy", "title": "Checkpoint: go?", "st
 def build(latest=None):
     return brief.build(latest or {"findings": [{"id": "doctor:x", "severity": "high", "summary": "bad"}]},
                        THREADS, PROJECTS, RUNS, [{"runId": "r9", "title": "Continue?", "state": "presented",
+                                                  "wait": "decide", "version": 2,
                                                   "deadline": utc(NOW + HOUR)}], now=NOW)
 
 
@@ -50,7 +51,9 @@ def test_failures_are_listed_with_title_and_project():
                                        "link": "https://example.com/threads/c"}]
     assert b["workflows"]["attention"] == [{"title": "Fix flaky test", "status": "paused",
                                             "detail": "step build failed"}]
-    assert b["decisions"][0]["title"] == "Continue?" and b["health"][0]["id"] == "doctor:x"
+    assert b["decisions"] == [{"title": "Continue?", "deadline": utc(NOW + HOUR), "state": "presented",
+                               "runId": "r9", "wait": "decide", "version": 2}]
+    assert b["health"][0]["id"] == "doctor:x"
 
 
 def test_low_findings_are_left_out():

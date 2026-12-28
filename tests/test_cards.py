@@ -271,6 +271,28 @@ def test_no_choice_on_a_live_checkpoint_is_reported_without_a_signal(ledger):
     assert "Let me read the report first" in thread.notes[0]
 
 
+@pytest.mark.parametrize("note, body, included", [
+    ("What does Revise change?", "Two sources disagree.", True),
+    ("  ", "Two sources disagree.", False),
+    ("What does Revise change?", "x" * cards.CONTEXT_CHARS, False)])
+def test_a_note_without_a_choice_carries_the_question(ledger, note, body, included):
+    thread = CardThread()
+    rec = {**record(), "body": body}
+    relay.present(ledger, rec, now=NOW)
+    tick(ledger, thread)
+    thread.answer(None, note=note)
+    cli = FakeCli([question()], [show()])
+    tick(ledger, thread, cli)
+    sent = json.loads(thread.notes[0].removeprefix(cards.RESULT))
+    assert sent["note"] == note and sent["result"]["state"] == "presented" and cli.signals == []
+    if not included:
+        assert "questionContext" not in sent
+        return
+    context = sent["questionContext"]
+    assert context["body"] == body and context["recommendation"] == "Continue"
+    assert context["choices"] == rec["choices"] and context["default"] == rec["default"]
+
+
 def test_no_choice_on_a_settled_checkpoint_is_silent(ledger):
     thread = CardThread()
     relay.present(ledger, record(), now=NOW)

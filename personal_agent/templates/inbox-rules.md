@@ -302,9 +302,13 @@ unchanged.
 The add-on already relayed the tap; never run `pa relay answer` for it.
 Report `result.status` in one line as in `## A reply while a decision is
 open` step 4; for `answered`, say it was submitted and name the choice.
-`no_choice` means the owner wrote `note` on the card instead of picking:
-quote it and ask them to reply here with one option. `invalid_choice`: say
-the card answer matched no option. If `result.next` is present, handle it as
+`no_choice` means the owner wrote `note` on the card instead of picking. The
+decision stays open, and the note approves nothing. If the note asks
+something, answer it from `questionContext`, which holds what the question
+offered (absent when it is long), and look up only what is missing;
+otherwise quote the note. Then ask them to reply here with one of the
+question's own options; the workflow accepts no other.
+`invalid_choice`: say the card answer matched no option. If `result.next` is present, handle it as
 in `PA-CHECKPOINT v1` step 2.
 <!-- end -->
 <!-- if modules.brief -->

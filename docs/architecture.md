@@ -128,7 +128,7 @@ from you, and never count as your answer, approval or preference:
 |---|---|---|
 | `PA-CHECKPOINT v1` | A workflow that needs a decision | `pa relay present`, renders the report with `html_render`, ends the turn with the question |
 | `PA-CHECKPOINT-NEXT v1` | The sweep, when an open decision closed elsewhere and the next one opened | Says how the first ended, shows the next |
-| `PA-CARD-RESULT v1` | `pa relay cards`, after you tapped a card | Reports the result in one line |
+| `PA-CARD-RESULT v1` | `pa relay cards`, after you tapped a card or wrote a note on it | Reports the result in one line; answers a question in your note and leaves the decision open |
 | `PA-HEALTH v1` | `pa sweep`, on new high findings | Summarizes in at most three lines; asks only if you must act |
 | `PA-BRIEF v1` | The daily brief's scheduled task | Builds and shows the brief |
 | `PA-SETUP v1` | `pa init`, once | Setup steps such as scheduling the brief; never treated as your words |
@@ -166,7 +166,9 @@ For each presented decision, `pa relay cards` (every 30 seconds) sends it a
 `PA-CARD v1` message; the agent shows it as a tappable question and, when you
 tap, prints one `PA-CARD-ANSWER v1` line. The card job relays that answer
 through the same ledger with the `card` source and tells the Inbox with
-`PA-CARD-RESULT v1`. Typing the choice in the Inbox keeps working. When a
+`PA-CARD-RESULT v1`. If you write a note instead of choosing, the message also
+carries the question's text and options (up to 2,000 characters), so the front
+model can answer you without looking them up. Typing the choice in the Inbox keeps working. When a
 decision is settled elsewhere, the card job clears the card that is still
 pending. Plan mode and this cleanup are the only uses of an internal T3 interface
 ([t3-integration.md](t3-integration.md#the-one-internal-interface)).

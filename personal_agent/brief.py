@@ -45,7 +45,7 @@ def build(latest_sweep: dict | None, threads: dict[str, list[dict]], projects: l
                       "attention": [{"title": r.get("title"), "status": r.get("status"),
                                      "detail": r.get("detail")}
                                     for r in recent_runs if r.get("status") in ATTENTION]},
-        "decisions": [{"title": d.get("title"), "deadline": d.get("deadline"), "state": d.get("state")}
+        "decisions": [{k: d.get(k) for k in ("title", "deadline", "state", "runId", "wait", "version")}
                       for d in relay_open],
         "health": [{"id": f["id"], "severity": f["severity"], "summary": f["summary"]}
                    for f in (latest_sweep or {}).get("findings", []) if f["severity"] in ("high", "medium")],
